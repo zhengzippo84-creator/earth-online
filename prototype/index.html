@@ -334,7 +334,21 @@ h2.pgtitle{font-size:22px;font-weight:600;margin-bottom:4px}
   <!-- ================= P2 时间线 ================= -->
   <div class="page" id="pg-tl">
     <div class="header"><h2 class="pgtitle">时间线</h2><div class="chip on mono" id="tldate">今日</div></div>
-    <div id="timeline"></div>
+    <div class="section"><div class="stitle">▍症状自查（健康分诊 · 不构成诊断）</div>
+      <div class="chips" id="triageEntry">
+        <span class="chip" onclick="startTriage('嗓子疼')">🗣 嗓子疼</span>
+        <span class="chip" onclick="startTriage('头痛')">🤕 头痛</span>
+        <span class="chip" onclick="startTriage('腹泻')">🚽 腹泻</span>
+        <span class="chip" onclick="startTriage('切割伤')">🩹 切割伤</span>
+        <span class="chip" onclick="startTriage('扭伤')">🦵 扭伤</span>
+        <span class="chip" onclick="startTriage('牙痛')">🦷 牙痛</span>
+        <span class="chip" onclick="startTriage('皮疹')">🌿 皮疹</span>
+        <span class="chip" onclick="startTriage('眼痛红')">👁 眼睛不适</span>
+        <span class="chip warn" onclick="customTriage()">✍ 描述其他症状</span>
+      </div>
+    </div>
+    <div id="triageChat"></div>
+    <div id="tlbody"></div>
   </div>
 
   <!-- ================= P3 报告 ================= -->
@@ -453,6 +467,7 @@ function emptyState(){
     goals:[],
     xp:{today:0,total:0,lv:1,progress:0},
     timeline:[],
+    triages:[],
     alerts:[],
     states:[],       // 活跃状态 chips
     noConfirm:false
@@ -582,11 +597,11 @@ function renderStatgrid(){
     <span class="sdel mono ${cls(S.todayDelta[k])}" id="sd-${k}">${fmtD(S.todayDelta[k])}</span></div>`).join("");
 }
 function renderTimeline(){
+  const tl=$("tlbody");
   if(!S.timeline.length){
-    $("timeline").innerHTML=`<div class="empty">今天还没写进存档<br><br>点右下角 <b>⊕</b> 记录第一件事，<br>时间线将从这里开始。</div>`;
-    return;
-  }
-  $("timeline").innerHTML=S.timeline.map(e=>`
+    tl.innerHTML=`<div class="empty">今天还没写进存档<br><br>点右下角 <b>⊕</b> 记录第一件事，<br>时间线将从这里开始。</div>`;
+  }else{
+    tl.innerHTML='<div class="section"><div class="stitle">▍今日记录流水</div></div>'+S.timeline.map(e=>`
     <div class="hud tlitem"><i class="bl"></i><i class="br"></i>
       <div class="t mono"><span>${e.t} ${e.icon} </span><span class="rid">${e.rule||""}</span></div>
       <div class="c">${e.c} ${e.conf?`<span class="conf conf-${e.conf.toLowerCase()}">[${e.conf}]</span>`:""}</div>
@@ -594,6 +609,166 @@ function renderTimeline(){
       ${e.vault?'<div style="font-size:10px;color:var(--text-sub);margin-top:6px">🔒 已归档保险箱</div>':""}
       <div class="acts"><span data-act="undo">撤销</span><span data-act="edit">改参</span></div>
     </div>`).join("");
+  }
+  /* 分诊会话历史（持久化） */
+  const tc=$("triageChat");
+  if(S.triages&&S.triages.length){
+    tc.innerHTML='<div class="section"><div class="stitle">▍分诊会话历史（🔒 归档保险箱）</div></div>'+S.triages.slice(0,5).map(tr=>`
+      <div class="hud concl ${tr.level.toLowerCase()}"><i class="bl"></i><i class="br"></i>
+        <div class="t mono" style="font-size:11px;color:var(--text-sub)">${tr.time} · 主诉：${tr.complaint}</div>
+        <div class="lv ${tr.level.toLowerCase()}">${tr.level} · ${tr.direction}</div>
+        <div class="sec" style="font-size:12px;color:var(--text-sub)">${tr.plan}</div>
+        <div class="disc">分诊参考，不构成诊断 · <span style="color:var(--primary);cursor:pointer" onclick="closeTriage('${tr.id}')">[已好转，归档]</span></div>
+      </div>`).join("");
+  }else tc.innerHTML="";
+}
+/* ============================================================
+   健康分诊对话引擎（提示词第 8.3 节剧本树实现）
+   ============================================================ */
+const TRIAGE_SCRIPTS = {
+  "嗓子疼":{qs:[
+      {q:"发烧吗？",opts:["37.3以下","37.3–38.5","38.5以上"]},
+      {q:"喉咙痛的模式？",opts:["整体痛","单侧剧痛","吞咽困难","有白点/脓"]},
+      {q:"持续几天了？",opts:["1天以内","2–3天","超过1周"]}
+    ],eval:(a)=>{
+      const fever=a[0],mode=a[1],dur=a[2];
+      if(fever==="38.5以上"&&(mode==="单侧剧痛"||mode==="吞咽困难"))return {level:"P2",direction:"扁桃体周围脓肿可能 [B]",plan:"24h内就医耳鼻喉科。就医前温盐水漱口，勿挤压。升级条件：呼吸/张口困难→急诊"};
+      if(mode==="单侧剧痛")return {level:"P3",direction:"扁桃体炎可能 [B]",plan:"2–3天内门诊。多饮水，温盐水漱口。升级条件：发热38.5+或吞咽剧痛→P2"};
+      if(dur==="超过1周")return {level:"P3",direction:"慢性咽炎或其他 [B]",plan:"门诊检查。避免辛辣烟酒"};
+      return {level:"P4",direction:"急性咽炎（病毒性）可能 [B]",plan:"居家：温盐水漱口×每日4次、多饮水、蜂蜜缓解（1岁以上）。观察指标：48h无好转或高热→升级P3"};
+    }},
+  "头痛":{qs:[
+      {q:"头痛模式？",opts:["渐进钝痛","单侧搏动","最剧烈的一次","外伤后"]},
+      {q:"伴随症状？",opts:["无","恶心呕吐","视觉异常/先兆","颈强直/发热"]},
+      {q:"频率？",opts:["首次","偶尔","每周多次"]}
+    ],eval:(a)=>{
+      if(a[0]==="最剧烈的一次"||a[1]==="颈强直/发热")return {level:"P1",direction:"蛛网膜下腔出血/脑膜炎可能 [B]",plan:"立即拨打120或急诊！不要等待"};
+      if(a[0]==="外伤后")return {level:"P2",direction:"颅脑外伤需评估",plan:"24h内就医。观察意识/呕吐/瞳孔"};
+      if(a[1]==="视觉异常/先兆"&&a[0]==="单侧搏动")return {level:"P4",direction:"偏头痛（先兆型）可能 [B]",plan:"居家：暗室休息、补水、可服布洛芬。记录头痛日记，每周多次→P3"};
+      return {level:"P4",direction:"紧张性头痛可能 [B]",plan:"居家：休息、颈肩放松、补水。48h无好转或加重→P3"};
+    }},
+  "腹泻":{qs:[
+      {q:"每日次数？",opts:["1–2次","3–5次","6次以上"]},
+      {q:"大便性状？",opts:["糊状","水样","带血/黑便"]},
+      {q:"伴随？",opts:["无","发热","呕吐","脱水感（口干尿少头晕）"]}
+    ],eval:(a)=>{
+      if(a[1]==="带血/黑便")return {level:"P2",direction:"消化道出血/感染性腹泻可能 [A指征]",plan:"24h内就医，留取大便样本"};
+      if(a[0]==="6次以上"||a[2]==="脱水感（口干尿少头晕）")return {level:"P2",direction:"急性胃肠炎伴脱水风险 [A]",plan:"就医+口服补液盐。禁食油腻，米粥过渡"};
+      if(a[1]==="发热")return {level:"P3",direction:"感染性腹泻可能 [B]",plan:"2–3天内门诊。补液盐+清淡饮食，48h无好转→P2"};
+      return {level:"P4",direction:"急性腹泻（饮食相关）可能 [A处置]",plan:"居家：口服补液盐、BRAT饮食（香蕉/米饭/苹果泥/吐司）、避免奶制品。观察：>2天或发热→P3"};
+    }},
+  "切割伤":{qs:[
+      {q:"伤口多深/多长？",opts:["浅小（<1cm）","深或长（>1cm）","很深见肉/止不住血"]},
+      {q:"伤口污染？",opts:["干净","泥土/铁锈","动物咬伤"]},
+      {q:"末次破伤风疫苗？",opts:["5年内","超过5年/不确定"]}
+    ],eval:(a)=>{
+      if(a[0]==="很深见肉/止不住血"||a[1]==="动物咬伤")return {level:"P2",direction:"需清创缝合/狂犬病暴露评估 [A]",plan:"立即就医。动物咬伤需狂犬疫苗（越快越好）"};
+      if(a[0]==="深或长（>1cm）"||(a[2]==="超过5年/不确定"&&a[1]!=="干净"))return {level:"P3",direction:"需清创+破伤风评估 [A原则]",plan:"2天内门诊。先直接压迫止血5–10min，清洗后敷料覆盖"};
+      return {level:"P4",direction:"浅表切割伤 [A处置]",plan:"居家：生理盐水/清水冲洗→碘伏消毒→创可贴。每日观察红肿化脓，3天不愈→P3"};
+    }},
+  "扭伤":{qs:[
+      {q:"哪个部位？",opts:["脚踝","手腕","膝盖","其他"]},
+      {q:"能负重/活动吗？",opts:["能，轻度痛","困难，明显痛","完全不能"]},
+      {q:"肿胀程度？",opts:["轻微","明显肿","迅速肿胀+淤紫"]}
+    ],eval:(a)=>{
+      if(a[1]==="完全不能"||a[2]==="迅速肿胀+淤紫")return {level:"P3",direction:"韧带撕裂/骨折可能 [B]",plan:"2天内就医拍片。RICE：休息+冰敷（每次15min）+加压包扎+抬高"};
+      if(a[1]==="困难，明显痛")return {level:"P4",direction:"中度扭伤 [B]",plan:"居家RICE 48h，无好转→P3"};
+      return {level:"P4",direction:"轻度扭伤 [A处置]",plan:"居家RICE：休息+冰敷15min×每日4次+弹性绷带+抬高患肢。48h无好转→P3"};
+    }},
+  "牙痛":{qs:[
+      {q:"疼痛模式？",opts:["冷热刺激痛","自发夜间剧痛","咬合痛","牙龈肿"]},
+      {q:"脸肿了吗？",opts:["没有","轻微","明显肿"]}
+    ],eval:(a)=>{
+      if(a[1]==="明显肿"||a[0]==="自发夜间剧痛")return {level:"P2",direction:"牙髓炎/间隙感染可能 [B]",plan:"尽快牙科或急诊。勿热敷（感染扩散）"};
+      if(a[1]==="轻微"||a[0]==="牙龈肿")return {level:"P3",direction:"牙龈炎/根尖周炎可能 [B]",plan:"2–3天内牙科。淡盐水漱口，布洛芬镇痛"};
+      return {level:"P4",direction:"龋齿敏感 [B]",plan:"居家：抗敏感牙膏、避免冷热刺激、预约牙科检查"};
+    }},
+  "皮疹":{qs:[
+      {q:"压之褪色吗？",opts:["褪色","不褪色","没试"]},
+      {q:"扩散速度？",opts:["稳定","快速扩散","伴水疱/脱皮"]},
+      {q:"最近新用药/食物？",opts:["没有","有"]}
+    ],eval:(a)=>{
+      if(a[0]==="不褪色")return {level:"P1",direction:"瘀点样皮疹：脑膜炎/血液病可能 [A指征]",plan:"立即急诊！"};
+      if(a[1]==="快速扩散"||(a[2]==="有"&&a[1]==="伴水疱/脱皮"))return {level:"P2",direction:"药物疹/重症药疹可能 [B]",plan:"24h内就医，停用可疑药物"};
+      return {level:"P4",direction:"接触性/过敏性皮炎可能 [B]",plan:"居家：温和清洁、保湿、避免抓挠。口服抗组胺药（如氯雷他定）。扩散/发热→P2"};
+    }},
+  "眼痛红":{qs:[
+      {q:"视力有变化吗？",opts:["正常","模糊/下降","畏光剧痛"]},
+      {q:"分泌物？",opts:["无","水样","黄绿色脓"]},
+      {q:"进过异物/隐形眼镜？",opts:["没有","有"]}
+    ],eval:(a)=>{
+      if(a[0]==="畏光剧痛"||a[2]==="有")return {level:"P2",direction:"角膜损伤/感染风险 [B]",plan:"24h内眼科。隐形眼镜立即停戴。勿揉眼"};
+      if(a[0]==="模糊/下降")return {level:"P2",direction:"需眼科检查排除角膜/内眼问题",plan:"24h内就医"};
+      return {level:"P4",direction:"结膜炎可能 [B]",plan:"居家：人工泪液、冷敷、勤洗手勿揉眼。传染性强，毛巾分开。48h无好转→P3"};
+    }},
+};
+let T={active:false,script:null,step:0,answers:[],complaint:""};
+function startTriage(c){
+  if(!TRIAGE_SCRIPTS[c]){customTriage();return}
+  T={active:true,script:TRIAGE_SCRIPTS[c],step:0,answers:[],complaint:c};
+  renderTriage();
+}
+function customTriage(){
+  const c=prompt("描述你的症状（如：左边膝盖疼了三天）：");
+  if(!c)return;
+  /* 红旗词直接拦截 */
+  const flag=REDFLAGS.find(f=>f.re.test(c));
+  if(flag){showRedFlag(flag);return}
+  /* 未内置剧本：给通用 4 问 */
+  T={active:true,script:{qs:[
+      {q:"症状持续多久了？",opts:["1天以内","2–3天","超过1周"]},
+      {q:"疼痛/不适程度（1–10）？",opts:["1–3 轻微","4–6 中度","7–10 重度"]},
+      {q:"伴随症状？",opts:["无","发热","影响吃饭睡觉走路","在加重"]}
+    ],eval:(a)=>{
+      if(a[2]==="在加重"||a[2]==="影响吃饭睡觉走路"&&a[1]!=="1–3 轻微")return {level:"P3",direction:"需门诊评估 [B]",plan:"2–3天内就医。记录症状变化供医生参考"};
+      if(a[1]==="7–10 重度")return {level:"P2",direction:"重度症状需尽快评估",plan:"24h内就医"};
+      return {level:"P4",direction:"轻症观察 [C]",plan:"居家观察48h：无好转或加重→P3。本剧本为通用模板，建议使用上方具体症状入口获得更精准分诊"};
+    }},step:0,answers:[],complaint:c};
+  renderTriage();
+}
+function renderTriage(){
+  const box=$("triageChat");
+  if(!T.active){renderTimeline();return}
+  let html=`<div class="hud" style="padding:14px;margin-bottom:12px"><i class="bl"></i><i class="br"></i>
+    <div style="font-size:13px;margin-bottom:10px"><b style="color:var(--primary)">🩺 分诊会话</b> · 主诉：${T.complaint} <span class="chip" style="float:right" onclick="cancelTriage()">取消</span></div>`;
+  /* 已答的问答对 */
+  T.script.qs.slice(0,T.step).forEach((qa,i)=>{
+    html+=`<div style="font-size:12px;color:var(--text-sub);margin-bottom:2px">🤖 ${qa.q}</div><div style="font-size:13px;margin-bottom:8px">👤 ${T.answers[i]}</div>`;
+  });
+  /* 当前问题 */
+  if(T.step<T.script.qs.length){
+    const qa=T.script.qs[T.step];
+    html+=`<div style="font-size:13px;margin-bottom:6px">🤖 ${qa.q}</div><div class="ob-chips">${qa.opts.map(o=>`<span class="chip" onclick="answerTriage('${o.replace(/'/g,"")}')">${o}</span>`).join("")}</div>`;
+  }else{
+    /* 完成 → 评估 */
+    const r=T.script.eval(T.answers);
+    T.result=r;
+    html+=`<div class="concl ${r.level.toLowerCase()}">
+      <div class="lv ${r.level.toLowerCase()}">${r.level} · ${r.direction}</div>
+      <div class="sec"><b>处理：</b>${r.plan}</div>
+      <div class="disc">分诊参考，不构成诊断 · 如症状与描述不符请以实际为准</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn btn-primary" style="flex:1;padding:8px" onclick="saveTriage()">归档到保险箱</button>
+        <button class="btn btn-ghost" style="flex:1;padding:8px" onclick="cancelTriage()">关闭</button>
+      </div></div>`;
+  }
+  html+=`</div>`;
+  box.innerHTML=html;
+}
+function answerTriage(o){T.answers.push(o);T.step++;renderTriage()}
+function cancelTriage(){T={active:false,script:null,step:0,answers:[],complaint:""};renderTriage()}
+function closeTriage(id){
+  S.triages=(S.triages||[]).filter(t=>t.id!==id);
+  save();renderTimeline();
+}
+function saveTriage(){
+  const r=T.result;
+  S.triages=S.triages||[];
+  S.triages.unshift({id:"tr"+Date.now(),time:now().toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}),complaint:T.complaint,level:r.level,direction:r.direction,plan:r.plan,answers:[...T.answers]});
+  S.timeline.unshift({t:now().toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit",hour12:false}),icon:"🩺",c:`分诊：${T.complaint} → ${r.level}`,rule:"TRIAGE",deltas:[],conf:"B",vault:true});
+  T={active:false,script:null,step:0,answers:[],complaint:""};
+  save();renderTimeline();
+  toastQuick(`分诊会话已归档 🔒${r.level==="P1"||r.level==="P2"?" · 请务必尽快就医":""}`);
 }
 function renderDash(){
   ["hp","mp"].forEach(k=>{ $("v-"+k).textContent=S.attrs[k]; $("b-"+k).style.width=S.attrs[k]+"%"; });
@@ -650,28 +825,79 @@ function renderSys(){
 function renderAll(){renderDash();renderAlert();renderTimeline();renderSys();save()}
 function renderReport(){
   const r=$("repbody");
-  if(!S.timeline.length&&!S.xp.today){
-    r.innerHTML=`<div class="empty">第一次日结将在今晚 24:00 生成<br>当前存档还没有任何记录。</div>`;return;
-  }
-  const win=S.timeline.filter(e=>e.deltas.some(([k,v])=>v.startsWith("+")&&k!=="FAT"));
-  const lose=S.timeline.filter(e=>e.deltas.some(([k,v])=>v.startsWith("-")));
-  r.innerHTML=`<div class="hud repblock"><i class="bl"></i><i class="br"></i>
-    <div class="big mono">XP +${S.xp.today}</div>
-    <div class="sub mono">今日实时结算 · LV${S.xp.lv} 进度 ${Math.round(S.xp.progress*100)}% <span class="conf conf-c">[C]</span></div>
-    <div class="winlose win"><div class="wl-title">赢（今日正向变更）</div>
-      <ul>${win.map(e=>`<li>${e.icon} ${e.c}</li>`).join("")||"<li>暂无</li>"}</ul></div>
-    <div class="winlose lose"><div class="wl-title">亏（今日负向变更）</div>
-      <ul>${lose.map(e=>`<li>${e.icon} ${e.c}</li>`).join("")||"<li>暂无</li>"}</ul></div>
-    <div class="winlose"><div class="wl-title" style="color:var(--primary)">提示</div>
-      <ul><li>完整日结（含遗忘衰减 RD-06、睡眠债结算）于 24:00 自动执行</li></ul></div>
+  const mode=(document.querySelector("#pg-rep .repwin .chip.on")||{textContent:"日"}).textContent;
+  const tabs=`<div class="repwin">
+    <span class="chip ${mode==="日"?"on":""}" onclick="repMode('日')">日</span>
+    <span class="chip ${mode==="周"?"on":""}" onclick="repMode('周')">周</span>
+    <span class="chip ${mode==="月"?"on":""}" onclick="repMode('月')">月</span>
   </div>`;
+  if(mode==="日"){
+    if(!S.timeline.length&&!S.xp.today){
+      r.innerHTML=tabs+`<div class="empty">第一次日结将在今晚 24:00 生成<br>当前存档还没有任何记录。</div>`;return;
+    }
+    const win=S.timeline.filter(e=>e.deltas.some(([k,v])=>v.startsWith("+")&&k!=="FAT"));
+    const lose=S.timeline.filter(e=>e.deltas.some(([k,v])=>v.startsWith("-")));
+    r.innerHTML=tabs+`<div class="hud repblock"><i class="bl"></i><i class="br"></i>
+      <div class="big mono">XP +${S.xp.today}</div>
+      <div class="sub mono">今日实时结算 · LV${S.xp.lv} 进度 ${Math.round(S.xp.progress*100)}% <span class="conf conf-c">[C]</span></div>
+      <div class="winlose win"><div class="wl-title">赢（今日正向变更）</div>
+        <ul>${win.map(e=>`<li>${e.icon} ${e.c}</li>`).join("")||"<li>暂无</li>"}</ul></div>
+      <div class="winlose lose"><div class="wl-title">亏（今日负向变更）</div>
+        <ul>${lose.map(e=>`<li>${e.icon} ${e.c}</li>`).join("")||"<li>暂无</li>"}</ul></div>
+      ${S.alerts.length?`<div class="winlose"><div class="wl-title" style="color:var(--str)">⚠ 活跃预警</div><ul>${S.alerts.map(a=>`<li>${a.id} ${a.text}</li>`).join("")}</ul></div>`:""}
+      <div class="winlose"><div class="wl-title" style="color:var(--primary)">提示</div>
+        <ul><li>完整日结（含遗忘衰减 RD-06、睡眠债结算）于 24:00 自动执行</li></ul></div>
+    </div>`;
+  }else if(mode==="周"){
+    /* 周结：按近 7 天聚合（原型用全部时间线近似） */
+    const ex=S.timeline.filter(e=>/EX-/.test(e.rule||"")).length;
+    const soc=S.timeline.filter(e=>/SO-|FAM-/.test(e.rule||"")).length;
+    const junk=S.timeline.filter(e=>/垃圾食品|含糖饮料|泡面|外卖/.test(e.c)).length;
+    const study=S.timeline.filter(e=>/RD-|KNW/.test(e.rule+"")||e.deltas.some(d=>d[0].startsWith("KNW"))).length;
+    const whoTarget=150,exMin=ex*30; // 原型按条数×30min 近似
+    r.innerHTML=tabs+`<div class="hud repblock"><i class="bl"></i><i class="br"></i>
+      <div class="big mono">周概览</div>
+      <div class="sub mono">近 7 天聚合 · 依据规则库 EX/DI/SO 系</div>
+      <div class="winlose"><div class="wl-title" style="color:var(--fit)">🏃 运动目标（WHO [A]）</div>
+        <ul><li>运动记录 ${ex} 次（≈${exMin}min 有氧 / 目标 150–300min）</li>
+        <li>进度条：<span class="mono" style="color:${exMin>=150?"var(--positive)":"var(--str)"}">${Math.min(100,Math.round(exMin/whoTarget*100))}%</span>${exMin>=150?" · 已达标 ✓":" · 还差 "+Math.max(0,150-exMin)+"min"}</li></ul></div>
+      <div class="winlose"><div class="wl-title" style="color:var(--soc)">👥 社交与学习</div>
+        <ul><li>社交类记录 ${soc} 次（连续 2 周为 0 将触发孤独预警 [B]）</li>
+        <li>学习类记录 ${study} 次 · KNW 增量已计入遗忘曲线结算</li></ul></div>
+      <div class="winlose"><div class="wl-title" style="color:var(--flag-orange)">🍔 饮食警示</div>
+        <ul><li>垃圾食品/含糖饮料 ${junk} 次${junk>=3?" · 超频，建议下一周减半 [B]":""}</li></ul></div>
+      <div class="winlose"><div class="wl-title" style="color:var(--primary)">建议焦点</div>
+        <ul><li>${exMin<150?"补齐 WHO 运动线（每天快走 20min 即可）[A]":"维持运动节奏，加 2 次力量训练 [A]"}</li>
+        <li>${soc===0?"本周安排 1 次深度社交（≥30min 真实交流）[B]":"社交节奏良好，维持"}</li></ul></div>
+    </div>`;
+  }else{
+    /* 月结 */
+    const age=calcAge(S.meta.birthday);
+    const knArr=Object.entries(S.knw).sort((a,b)=>b[1].v-a[1].v);
+    r.innerHTML=tabs+`<div class="hud repblock"><i class="bl"></i><i class="br"></i>
+      <div class="big mono">月概览</div>
+      <div class="sub mono">当前 LV${S.xp.lv}（${age!==null?age+"岁":""}） · 存档自 ${S.meta.day1?new Date(S.meta.day1).toLocaleDateString("zh-CN"):"--"}</div>
+      <div class="winlose"><div class="wl-title" style="color:var(--knw)">📚 知识增长排行</div>
+        <ul>${knArr.length?knArr.map(([k,v])=>`<li>${k}: <span class="mono">${v.v}</span> <span class="d-up">↗${v.d}</span></li>`).join(""):"<li>暂无知识记录</li>"}</ul></div>
+      <div class="winlose"><div class="wl-title" style="color:var(--xp)">🏆 成长里程碑</div>
+        <ul><li>累计成长 XP：${S.xp.total} <span class="conf conf-c">[C]</span></li>
+        <li>全部记录数：${S.timeline.length} 条 · 私密归档 ${(S.timeline.filter(e=>e.vault).length)} 条</li>
+        <li>分诊会话：${(S.triages||[]).length} 次（🔒）</li></ul></div>
+      <div class="winlose"><div class="wl-title" style="color:var(--primary)">趋势说明</div>
+        <ul><li>完整月结（体重/睡眠趋势折线）在积累 ≥30 天数据后解锁</li></ul></div>
+    </div>`;
+  }
+}
+function repMode(m){
+  document.querySelectorAll("#pg-rep .repwin .chip").forEach(c=>c.classList.toggle("on",c.textContent===m));
+  renderReport();
 }
 /* ---------- Tab 路由 ---------- */
 function goPage(pg){
   document.querySelectorAll(".tabbar .tab").forEach(x=>x.classList.toggle("on",x.dataset.pg===pg));
   document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
   $("pg-"+pg).classList.add("active");
-  if(pg==="tl")renderTimeline();
+  if(pg==="tl"){renderTimeline()}
   if(pg==="rep")renderReport();
   if(pg==="sys")renderSys();
 }

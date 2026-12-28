@@ -1,0 +1,18 @@
+# 个人文档不入库（含个人化内容）
+作业/
+杂物/
+*.docx
+*.doc
+*.xlsx
+*.pptx
+
+# 测试与截图产物
+prototype/_test*.html
+prototype/_t.html
+prototype/_dom*.txt
+prototype/shot_*.png
+
+# 系统
+Thumbs.db
+.DS_Store
+desktop.ini

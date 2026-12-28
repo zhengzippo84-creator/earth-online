@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>地球ONLINE · Life Quantization System</title>
+<style>
+/* ============================================================
+   地球ONLINE 前端原型 v1.1 — 单文件 SPA
+   变更：v1.1 新增建档向导（S1），删除全部预置假数据；
+        状态由用户输入计算生成；localStorage 持久化；空状态设计。
+   依据：《地球ONLINE系统提示词_v1.0.md》+《地球ONLINE_UI设计规格书_v1.0.md》
+   ============================================================ */
+:root{
+  --bg-deep:#0B0F1A; --bg-panel:#121826; --bg-panel-2:#1A2234; --bg-vault:#0F1420;
+  --stroke:#2A3550; --stroke-hud:#3D4E78;
+  --primary:#22D3EE; --primary-dim:#0E7490;
+  --hp:#F87171; --mp:#818CF8; --fat:#FB923C; --debt:#A78BFA;
+  --emo:#34D399; --str:#FBBF24; --fit:#2DD4BF; --soc:#F472B6;
+  --wil:#60A5FA; --knw:#C4B5FD; --xp:#FDE047;
+  --positive:#34D399; --negative:#F87171; --neutral:#94A3B8;
+  --text-main:#E2E8F0; --text-sub:#64748B;
+  --flag-red:#EF4444; --flag-orange:#F97316; --flag-yellow:#EAB308; --flag-green:#22C55E;
+  --conf-a:#22C55E; --conf-b:#EAB308; --conf-c:#94A3B8;
+  --motion-fast:120ms; --motion-base:240ms; --motion-slow:480ms;
+  --radius-card:12px; --radius-block:8px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg-deep);color:var(--text-main);
+  font-family:"PingFang SC","HarmonyOS Sans","Inter","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.5;overflow:hidden}
+.mono{font-family:"JetBrains Mono","SF Mono","Roboto Mono",Consolas,monospace;
+  letter-spacing:.5px;font-variant-numeric:tabular-nums}
+#app{max-width:430px;height:100%;margin:0 auto;position:relative;
+  display:flex;flex-direction:column;background:var(--bg-deep);
+  box-shadow:0 0 60px rgba(34,211,238,.04)}
+body.onboard .tabbar,body.onboard .fab,body.onboard .toast{display:none}
+/* ---- HUD 括角 ---- */
+.hud{position:relative;border:1px solid var(--stroke);border-radius:var(--radius-card);
+  background:var(--bg-panel)}
+.hud::before,.hud::after{content:"";position:absolute;width:9px;height:9px;pointer-events:none}
+.hud::before{top:-1px;left:-1px;border-top:1.5px solid var(--stroke-hud);border-left:1.5px solid var(--stroke-hud)}
+.hud::after{top:-1px;right:-1px;border-top:1.5px solid var(--stroke-hud);border-right:1.5px solid var(--stroke-hud)}
+.hud .bl,.hud .br{position:absolute;width:9px;height:9px;bottom:-1px;pointer-events:none}
+.hud .bl{left:-1px;border-bottom:1.5px solid var(--stroke-hud);border-left:1.5px solid var(--stroke-hud)}
+.hud .br{right:-1px;border-bottom:1.5px solid var(--stroke-hud);border-right:1.5px solid var(--stroke-hud)}
+/* ---- 通用组件 ---- */
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;
+  border:1px solid var(--stroke);background:var(--bg-panel-2);font-size:12px;color:var(--text-sub);
+  cursor:pointer;transition:all var(--motion-fast) ease-out;user-select:none}
+.chip:hover{border-color:var(--stroke-hud);color:var(--text-main)}
+.chip.on{border-color:var(--primary);color:var(--primary)}
+.chip.warn{border-color:var(--str);color:var(--str)}
+.conf{font-size:10px;padding:1px 5px;border-radius:2px;font-weight:600;vertical-align:1px}
+.conf-a{color:var(--conf-a);border:1px solid var(--conf-a)}
+.conf-b{color:var(--conf-b);border:1px solid var(--conf-b)}
+.conf-c{color:var(--conf-c);border:1px solid var(--conf-c)}
+.btn{border:none;border-radius:8px;padding:12px 20px;font-size:15px;cursor:pointer;
+  font-family:inherit;transition:transform var(--motion-fast),opacity var(--motion-fast)}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--primary-dim);color:#fff}
+.btn-primary:hover{background:var(--primary)}
+.btn-ghost{background:transparent;border:1px solid var(--stroke);color:var(--text-sub)}
+.btn-ghost:hover{color:var(--text-main);border-color:var(--stroke-hud)}
+.page{flex:1;overflow-y:auto;padding:16px 16px 90px;display:none;scrollbar-width:thin;
+  scrollbar-color:var(--stroke) transparent}
+.page.active{display:block;animation:pageIn var(--motion-base) ease-out}
+@keyframes pageIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* ---- HUD 页眉 ---- */
+.header{display:flex;justify-content:space-between;align-items:center;padding:14px 4px 12px}
+.header .hdate{font-size:13px;color:var(--text-sub)}
+.header .hdate b{color:var(--text-main);font-weight:500}
+.lvwrap{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-sub)}
+.lvbar{width:80px;height:5px;background:var(--bg-panel-2);border-radius:3px;overflow:hidden}
+.lvbar>i{display:block;height:100%;background:linear-gradient(90deg,var(--xp),#FACC15);transition:width var(--motion-slow) ease-in-out}
+/* ---- 预警条 ---- */
+.alertbar{display:flex;align-items:center;gap:8px;padding:9px 12px;margin-bottom:12px;
+  border-radius:8px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);
+  font-size:12px;color:var(--str);cursor:pointer;animation:pageIn var(--motion-base);overflow:hidden;white-space:nowrap}
+.alertbar span:not(.dot){overflow:hidden;text-overflow:ellipsis}
+.alertbar .dot{width:6px;height:6px;border-radius:50%;background:var(--str);flex:none;
+  animation:pulse 1.6s infinite}
+.alertbar.red{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.4);color:var(--flag-red)}
+.alertbar.red .dot{background:var(--flag-red)}
+/* ---- 双核区 ---- */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.duocard{padding:14px 16px}
+.duocard .lab{font-size:12px;color:var(--text-sub);margin-bottom:6px}
+.duocard .val{font-size:28px;font-weight:700;line-height:1.1}
+.duocard .bar{height:7px;background:var(--bg-panel-2);border-radius:4px;margin-top:8px;overflow:hidden}
+.duocard .bar>i{display:block;height:100%;border-radius:4px;transition:width var(--motion-slow) ease-in-out}
+.duocard .delta{font-size:11px;margin-top:6px;color:var(--text-sub)}
+.duocard .delta.up{color:var(--positive)} .duocard .delta.down{color:var(--negative)}
+/* ---- 状态环 ---- */
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;padding:14px 16px;margin-bottom:14px}
+.statrow{display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;min-width:0}
+.statrow:hover .sname{color:var(--text-main)}
+.statrow .sname{width:40px;flex:none;color:var(--text-sub);transition:color var(--motion-fast);white-space:nowrap;font-size:11px}
+.statrow .sval{width:24px;flex:none;text-align:right;font-weight:600}
+.statrow .sbar{flex:1;height:5px;background:var(--bg-panel-2);border-radius:3px;overflow:hidden;min-width:20px}
+.statrow .sbar>i{display:block;height:100%;border-radius:3px;transition:width var(--motion-slow) ease-in-out}
+.statrow .sdel{width:30px;flex:none;text-align:right;font-size:10px}
+.d-up{color:var(--positive)} .d-down{color:var(--negative)} .d-zero{color:var(--text-sub)}
+/* ---- chips / 速览 / 焦点 ---- */
+.section{margin-bottom:14px}
+.section .stitle{font-size:12px;color:var(--text-sub);margin-bottom:8px;letter-spacing:1px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.kcard{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:8px;
+  background:var(--bg-panel-2);border:1px solid var(--stroke);font-size:12px;white-space:nowrap}
+.kcard b{color:var(--knw);font-size:14px}
+.focusitem{display:flex;align-items:flex-start;gap:8px;padding:10px 14px;border-radius:8px;
+  background:var(--bg-panel-2);border:1px solid var(--stroke);margin-bottom:6px;font-size:13px}
+.focusitem .fnum{color:var(--primary);font-weight:700;font-size:12px;margin-top:1px}
+.focusitem .ftext{flex:1}
+/* ---- 空状态 ---- */
+.empty{padding:28px 16px;text-align:center;color:var(--text-sub);font-size:13px;
+  border:1px dashed var(--stroke);border-radius:var(--radius-card)}
+.empty b{color:var(--primary);font-weight:500}
+/* ---- XP 底条 ---- */
+.xpstrip{padding:10px 16px;font-size:12px;color:var(--text-sub);display:flex;align-items:center;gap:10px}
+.xpstrip .bar{flex:1;height:6px;background:var(--bg-panel-2);border-radius:3px;overflow:hidden}
+.xpstrip .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--xp),#FACC15);transition:width var(--motion-slow)}
+/* ---- Tab 栏 ---- */
+.tabbar{position:absolute;bottom:0;left:0;right:0;height:64px;display:flex;
+  background:rgba(11,15,26,.92);backdrop-filter:blur(12px);border-top:1px solid var(--stroke);z-index:50}
+.tabbar .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;font-size:10px;color:var(--text-sub);cursor:pointer;transition:color var(--motion-fast);user-select:none}
+.tabbar .tab svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.6}
+.tabbar .tab.on{color:var(--primary)}
+/* ---- 悬浮球 ---- */
+.fab{position:absolute;right:16px;bottom:76px;width:54px;height:54px;border-radius:50%;
+  background:linear-gradient(135deg,var(--primary),#0EA5E9);display:flex;align-items:center;justify-content:center;
+  font-size:26px;color:#fff;cursor:pointer;z-index:51;border:none;
+  box-shadow:0 4px 20px rgba(34,211,238,.35);transition:transform var(--motion-fast)}
+.fab:active{transform:scale(.92)}
+.fab.spin{transform:rotate(45deg)}
+/* ---- 抽屉 ---- */
+.overlay{position:absolute;inset:0;background:rgba(0,0,0,.55);z-index:60;display:none;
+  opacity:0;transition:opacity var(--motion-base)}
+.overlay.show{display:block;opacity:1}
+.drawer{position:absolute;left:0;right:0;bottom:0;max-height:78%;background:var(--bg-panel);
+  border-radius:16px 16px 0 0;border-top:1px solid var(--stroke-hud);z-index:61;
+  transform:translateY(100%);transition:transform var(--motion-base) ease-out;
+  display:flex;flex-direction:column;padding:16px 16px 24px;overflow-y:auto}
+.drawer.show{transform:none}
+.drawer .dtitle{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:15px;font-weight:600}
+.drawer .dtitle .x{color:var(--text-sub);cursor:pointer;font-size:18px;padding:4px}
+.inputbox{width:100%;background:var(--bg-panel-2);border:1px solid var(--stroke);border-radius:8px;
+  padding:12px;color:var(--text-main);font-family:inherit;font-size:14px;resize:none;outline:none;min-height:64px}
+.inputbox:focus{border-color:var(--primary)}
+.modes{display:flex;gap:8px;margin:12px 0}
+.mode{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;
+  border-radius:8px;border:1px solid var(--stroke);background:var(--bg-panel-2);font-size:11px;
+  color:var(--text-sub);cursor:pointer;transition:all var(--motion-fast)}
+.mode:hover{border-color:var(--stroke-hud);color:var(--text-main)}
+.quickrow{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.quickrow::-webkit-scrollbar{display:none}
+/* ---- 确认卡 ---- */
+.confirmcard{padding:16px;margin-top:12px}
+.confirmcard .raw{font-size:12px;color:var(--text-sub);padding-bottom:8px;border-bottom:1px dashed var(--stroke);margin-bottom:10px}
+.confirmcard .rule{font-size:14px;margin-bottom:8px}
+.confirmcard .rule b{color:var(--primary)}
+.params{display:flex;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.params .pfield{font-size:12px;color:var(--text-sub);display:flex;align-items:center;gap:6px}
+.params input,.params select{background:var(--bg-panel-2);border:1px solid var(--stroke);border-radius:6px;
+  color:var(--text-main);font-family:inherit;font-size:13px;padding:5px 8px;outline:none;width:70px}
+.params select{width:auto}
+.deltapreview{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.deltachip{font-size:11px;padding:3px 8px;border-radius:6px;background:var(--bg-panel-2);border:1px solid var(--stroke)}
+.deltachip .v{font-weight:700}
+.confirmbtns{display:flex;gap:10px;justify-content:flex-end}
+/* ---- 时间线 ---- */
+.tlitem{padding:12px 14px;margin-bottom:8px;position:relative}
+.tlitem .t{font-size:11px;color:var(--text-sub);margin-bottom:4px;display:flex;justify-content:space-between}
+.tlitem .t .rid{color:var(--stroke-hud)}
+.tlitem .c{font-size:13px;margin-bottom:6px}
+.tlitem .ds{display:flex;flex-wrap:wrap;gap:5px}
+.tlitem .acts{position:absolute;right:12px;bottom:10px;display:flex;gap:8px;opacity:0;transition:opacity var(--motion-fast)}
+.tlitem:hover .acts{opacity:1}
+.tlitem .acts span{font-size:11px;color:var(--primary);cursor:pointer}
+.tlsep{display:flex;align-items:center;gap:10px;color:var(--text-sub);font-size:11px;margin:12px 0}
+.tlsep::before,.tlsep::after{content:"";flex:1;border-top:1px dashed var(--stroke)}
+/* ---- toast ---- */
+.toast{position:absolute;left:16px;right:16px;bottom:140px;z-index:70;
+  background:var(--bg-panel);border:1px solid var(--stroke-hud);border-radius:var(--radius-card);
+  padding:12px 16px;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.5);
+  transform:translateY(16px);opacity:0;transition:all var(--motion-base) ease-out;pointer-events:none}
+.toast.show{transform:none;opacity:1;pointer-events:auto}
+.toast .tt{font-size:12px;color:var(--primary);margin-bottom:4px}
+.toast .td{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+/* ---- 建档向导 ---- */
+#pg-onboard{display:none;padding:0;overflow-y:auto}
+#pg-onboard.active{display:flex;flex-direction:column}
+.ob-wrap{flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px 20px 40px;max-width:430px;margin:0 auto;width:100%}
+.ob-logo{text-align:center;margin-bottom:24px}
+.ob-logo .t1{font-size:24px;font-weight:700;letter-spacing:8px;color:var(--text-main)}
+.ob-logo .t2{font-size:10px;color:var(--stroke-hud);letter-spacing:3px;margin-top:4px}
+.ob-logo .t3{font-size:11px;color:var(--primary);margin-top:12px;min-height:16px}
+.ob-card{padding:20px}
+.ob-card .q{font-size:15px;margin-bottom:4px}
+.ob-card .q b{color:var(--primary)}
+.ob-card .hint{font-size:11px;color:var(--text-sub);margin-bottom:14px}
+.ob-input{width:100%;background:var(--bg-panel-2);border:1px solid var(--stroke);border-radius:8px;
+  padding:12px;color:var(--text-main);font-family:inherit;font-size:15px;outline:none}
+.ob-input:focus{border-color:var(--primary)}
+.ob-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ob-chips .chip{padding:8px 14px;font-size:13px}
+.ob-slider{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.ob-slider label{width:64px;flex:none;font-size:13px;color:var(--text-sub)}
+.ob-slider input[type=range]{flex:1;accent-color:var(--primary);height:4px}
+.ob-slider .sv{width:44px;flex:none;text-align:right;font-size:13px;color:var(--primary)}
+.ob-nav{display:flex;gap:10px;margin-top:18px}
+.ob-nav .btn{flex:1}
+.ob-dots{display:flex;justify-content:center;gap:8px;margin-top:20px}
+.ob-dots i{width:8px;height:8px;border-radius:50%;background:var(--bg-panel-2);border:1px solid var(--stroke);transition:all var(--motion-base)}
+.ob-dots i.on{background:var(--primary);border-color:var(--primary)}
+.ob-skip{position:absolute;top:16px;right:16px;font-size:12px;color:var(--text-sub);cursor:pointer;z-index:5}
+/* ---- 报告 ---- */
+.repwin{display:flex;gap:6px;margin-bottom:12px}
+.repblock{padding:16px}
+.repblock .big{font-size:22px;font-weight:700;color:var(--xp);margin-bottom:2px}
+.repblock .sub{font-size:12px;color:var(--text-sub);margin-bottom:12px}
+.winlose{margin-bottom:12px}
+.winlose .wl-title{font-size:12px;margin-bottom:6px}
+.winlose .win .wl-title{color:var(--positive)} .winlose .lose .wl-title{color:var(--flag-orange)}
+.winlose li{font-size:13px;color:var(--text-sub);list-style:none;padding:2px 0}
+/* ---- 分诊 ---- */
+.triagechat{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+.msg{max-width:82%;padding:10px 14px;border-radius:var(--radius-card);font-size:13px}
+.msg.bot{align-self:flex-start;background:var(--bg-panel);border:1px solid var(--stroke)}
+.msg.user{align-self:flex-end;background:var(--primary-dim);color:#fff}
+.optrow{display:flex;flex-wrap:wrap;gap:8px;padding-left:8px}
+.concl{padding:16px;border-left:4px solid var(--flag-orange)}
+.concl.p1{border-color:var(--flag-red)} .concl.p2{border-color:var(--flag-orange)}
+.concl.p3{border-color:var(--flag-yellow)} .concl.p4{border-color:var(--flag-green)}
+.concl .lv{font-size:15px;font-weight:700;margin-bottom:8px}
+.concl .lv.p1{color:var(--flag-red)} .concl .lv.p2{color:var(--flag-orange)}
+.concl .lv.p3{color:var(--flag-yellow)} .concl .lv.p4{color:var(--flag-green)}
+.concl .sec{font-size:13px;margin-bottom:6px}
+.concl .sec b{color:var(--text-main)}
+.concl .disc{font-size:11px;color:var(--text-sub);border-top:1px dashed var(--stroke);padding-top:8px;margin-top:8px}
+/* ---- 红旗弹层 ---- */
+.redflag{position:absolute;inset:0;z-index:90;background:rgba(11,15,26,.97);display:none;
+  flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center}
+.redflag.show{display:flex;animation:rfIn var(--motion-base)}
+@keyframes rfIn{from{opacity:0}to{opacity:1}}
+.redflag::before{content:"";position:absolute;inset:12px;border:1.5px solid var(--flag-red);
+  border-radius:16px;animation:pulse 1.6s infinite;pointer-events:none}
+.redflag .rftitle{font-size:22px;font-weight:700;color:var(--flag-red);margin-bottom:12px}
+.redflag .rfwhy{font-size:14px;color:var(--text-main);margin-bottom:8px;max-width:280px}
+.redflag .rflist{font-size:12px;color:var(--text-sub);margin-bottom:24px;line-height:1.8}
+.redflag .rfcall{background:var(--flag-red);color:#fff;border:none;border-radius:12px;
+  padding:18px 40px;font-size:18px;font-weight:700;cursor:pointer;margin-bottom:14px;
+  font-family:inherit;min-height:56px}
+.redflag .rfknow{background:none;border:none;color:var(--text-sub);font-size:13px;cursor:pointer;
+  text-decoration:underline;font-family:inherit}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+/* ---- 数字滚动 ---- */
+@keyframes flashUp{0%{color:var(--positive);text-shadow:0 0 8px rgba(52,211,153,.6)}100%{}}
+@keyframes flashDown{0%{color:var(--negative);text-shadow:0 0 8px rgba(248,113,113,.6)}100%{}}
+.flash-up{animation:flashUp 1.2s ease-out} .flash-down{animation:flashDown 1.2s ease-out}
+/* ---- 扫描线 ---- */
+.scan{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--primary),transparent);
+  box-shadow:0 0 12px var(--primary);z-index:80;pointer-events:none;display:none}
+.scan.go{display:block;animation:scanY .8s ease-in-out}
+@keyframes scanY{0%{top:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{top:100%;opacity:0}}
+/* ---- 设置 ---- */
+.setrow{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;
+  border-bottom:1px solid var(--stroke);font-size:14px}
+.setrow:last-child{border-bottom:none}
+.toggle{width:40px;height:22px;border-radius:11px;background:var(--bg-panel-2);border:1px solid var(--stroke);
+  position:relative;cursor:pointer;transition:all var(--motion-base);flex:none}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+  background:var(--text-sub);transition:all var(--motion-base)}
+.toggle.on{background:var(--primary-dim);border-color:var(--primary)}
+.toggle.on::after{left:20px;background:var(--primary)}
+h2.pgtitle{font-size:22px;font-weight:600;margin-bottom:4px}
+.pgsub{font-size:12px;color:var(--text-sub);margin-bottom:16px}
+</style>
+</head>
+<body class="onboard">
+<div id="app">
+  <div class="scan" id="scan"></div>
+
+  <!-- ================= P0 建档向导（S1，首次启动） ================= -->
+  <div class="page active" id="pg-onboard">
+    <span class="ob-skip" id="ob-skip">跳过，用默认值 ›</span>
+    <div class="ob-wrap">
+      <div class="ob-logo">
+        <div class="t1">地球 ONLINE</div>
+        <div class="t2">LIFE QUANTIZATION SYSTEM</div>
+        <div class="t3 mono" id="ob-typing"></div>
+      </div>
+      <div class="hud ob-card" id="ob-card"><i class="bl"></i><i class="br"></i></div>
+      <div class="ob-dots" id="ob-dots"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
+
+  <!-- ================= P1 面板 ================= -->
+  <div class="page" id="pg-dash">
+    <div class="header">
+      <div class="hdate mono" id="hdate">--</div>
+      <div class="lvwrap mono">LV<b id="hLv" style="color:var(--xp)">1</b><div class="lvbar"><i id="hLvBar" style="width:0%"></i></div></div>
+    </div>
+    <div class="alertbar" id="alertbar" style="display:none"><span class="dot"></span><span id="alerttext"></span><span style="margin-left:auto;opacity:.7">查看 ›</span></div>
+    <div class="duo">
+      <div class="hud duocard"><i class="bl"></i><i class="br"></i>
+        <div class="lab">HP 体力</div><div class="val mono" id="v-hp" style="color:var(--hp)">--</div>
+        <div class="bar"><i id="b-hp" style="width:0%;background:var(--hp)"></i></div>
+        <div class="delta" id="d-hp">今日无变更</div>
+      </div>
+      <div class="hud duocard"><i class="bl"></i><i class="br"></i>
+        <div class="lab">MP 精力</div><div class="val mono" id="v-mp" style="color:var(--mp)">--</div>
+        <div class="bar"><i id="b-mp" style="width:0%;background:var(--mp)"></i></div>
+        <div class="delta" id="d-mp">今日无变更</div>
+      </div>
+    </div>
+    <div class="hud statgrid" id="statgrid"><i class="bl"></i><i class="br"></i></div>
+    <div class="section">
+      <div class="stitle">▍活跃状态</div>
+      <div class="chips" id="states"><span class="chip" style="opacity:.6">暂无活跃状态 — 记录后将在此显示（咖啡因/久坐/光照…）</span></div>
+    </div>
+    <div class="section">
+      <div class="stitle">▍知识速览</div>
+      <div class="chips" style="flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none" id="knwrow"></div>
+    </div>
+    <div class="section" id="focussec" style="display:none">
+      <div class="stitle">▍今日焦点（系统建议 ≤3）</div>
+      <div id="focuslist"></div>
+    </div>
+    <div class="xpstrip mono">XP 今日 <b id="xpToday" style="color:var(--xp)">+0</b><div class="bar"><i id="xpBar" style="width:0%"></i></div><span id="xpLv">LV1</span></div>
+  </div>
+
+  <!-- ================= P2 时间线 ================= -->
+  <div class="page" id="pg-tl">
+    <div class="header"><h2 class="pgtitle">时间线</h2><div class="chip on mono" id="tldate">今日</div></div>
+    <div id="timeline"></div>
+  </div>
+
+  <!-- ================= P3 报告 ================= -->
+  <div class="page" id="pg-rep">
+    <div class="header"><h2 class="pgtitle">报告</h2>
+      <div class="repwin">
+        <span class="chip on">日</span><span class="chip">周</span><span class="chip">月</span>
+      </div>
+    </div>
+    <div id="repbody"></div>
+  </div>
+
+  <!-- ================= P4 系统 ================= -->
+  <div class="page" id="pg-sys">
+    <div class="header"><h2 class="pgtitle">系统</h2></div>
+    <div class="section"><div class="stitle">▍存档</div>
+      <div class="hud"><i class="bl"></i><i class="br"></i>
+        <div class="setrow">玩家 <div class="chip mono" id="sysname">--</div></div>
+        <div class="setrow">建档日期 <div class="chip mono" id="sysday1">--</div></div>
+        <div class="setrow" style="color:var(--flag-red)">重置存档（清除全部数据，重新建档）<div class="chip" id="btn-reset">重置</div></div>
+      </div>
+    </div>
+    <div class="section"><div class="stitle">▍设置</div>
+      <div class="hud"><i class="bl"></i><i class="br"></i>
+        <div class="setrow">免确认模式 <div class="toggle" id="tg-noconfirm"></div></div>
+        <div class="setrow">PH 反馈详细度 <div class="chip" id="sysph">--</div></div>
+        <div class="setrow">日结时间 <div class="chip mono">24:00</div></div>
+      </div>
+    </div>
+    <div class="section"><div class="stitle">▍规则库（提示词第 4 节 · 80 条）</div>
+      <div class="hud" style="padding:8px 0"><i class="bl"></i><i class="br"></i>
+        <div class="setrow">SL-01 睡眠 7–9h <span><span class="conf conf-a">[A]</span> <span class="mono" style="color:var(--text-sub)">HP+10~15</span></span></div>
+        <div class="setrow">EX-01 有氧 30min 中等 <span><span class="conf conf-b">[B]</span> <span class="mono" style="color:var(--text-sub)">FIT+2</span></span></div>
+        <div class="setrow">RD-01 专注阅读 1h <span><span class="conf conf-c">[C]</span> <span class="mono" style="color:var(--text-sub)">KNW+8~12</span></span></div>
+        <div class="setrow">PH-01 排便 Bristol 3–4 型 <span><span class="conf conf-a">[A]</span> <span class="mono" style="color:var(--text-sub)">HP+1</span></span></div>
+        <div class="setrow" style="color:var(--text-sub)">… 共 80 条 · 点击可校准数值 ›</div>
+      </div>
+    </div>
+    <div class="section"><div class="stitle">▍隐私保险箱 🔒</div>
+      <div class="hud" style="padding:14px"><i class="bl"></i><i class="br"></i>
+        <div style="font-size:13px;color:var(--text-sub)">PH 全部记录 · 分诊会话 · 心理筛查<br>
+        <span style="font-size:11px">进入需生物识别 · 截图防护已开启</span></div>
+        <div style="margin-top:10px"><span class="chip" id="vaultcount">🔒 0 条私密记录 ›</span></div>
+      </div>
+    </div>
+    <div class="section"><div class="stitle">▍数据</div>
+      <div class="hud" style="padding:14px"><i class="bl"></i><i class="br"></i>
+        <div class="setrow" id="storageRow">存储状态 <div class="chip" id="storageChip">--</div></div>
+        <div class="setrow" style="border:none">导出 / 导入存档 <span>
+          <div class="chip" id="btn-export" style="margin-right:6px">导出 JSON</div>
+          <div class="chip" id="btn-import">导入 JSON</div>
+          <input type="file" id="f-import" accept="application/json" style="display:none">
+        </span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 悬浮球 ================= -->
+  <button class="fab" id="fab">⊕</button>
+
+  <!-- ================= Tab 栏 ================= -->
+  <div class="tabbar">
+    <div class="tab" data-pg="dash"><svg viewBox="0 0 24 24"><path d="M4 13h6V4H4v9zm0 7h6v-4H4v4zm10 0h6V11h-6v9zm0-16v4h6V4h-6z"/></svg>面板</div>
+    <div class="tab" data-pg="tl"><svg viewBox="0 0 24 24"><path d="M12 8v4l3 3M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>时间线</div>
+    <div class="tab" data-pg="rep"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16v-5m6 5V8m6 8v-8"/></svg>报告</div>
+    <div class="tab" data-pg="sys"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3m-3.5-6.5-2 2m-9 9-2 2m0-13 2 2m9 9 2 2"/></svg>系统</div>
+  </div>
+
+  <!-- ================= 记录抽屉 ================= -->
+  <div class="overlay" id="ovl"></div>
+  <div class="drawer" id="drawer">
+    <div class="dtitle">记录 <span class="x" id="dx">✕</span></div>
+    <textarea class="inputbox" id="inputbox" placeholder="说一件事，或用速记语法：跑了3km / BB 4型 / 读《XX》45min / 睡5.5h"></textarea>
+    <div class="modes">
+      <div class="mode" id="m-voice">🎤<span>语音</span></div>
+      <div class="mode" id="m-photo">📷<span>拍照</span></div>
+      <div class="mode" id="m-album">🖼<span>相册</span></div>
+      <div class="mode" id="m-video">🎬<span>视频</span></div>
+      <input type="file" id="f-album" accept="image/*" multiple style="display:none">
+      <input type="file" id="f-photo" accept="image/*" capture="environment" style="display:none">
+      <input type="file" id="f-video" accept="video/*" style="display:none">
+    </div>
+    <div class="stitle" style="font-size:11px;color:var(--text-sub);margin:8px 0 6px">快捷模板（由你的兴趣词云生成）</div>
+    <div class="quickrow" id="quickrow"></div>
+    <div id="confirmArea"></div>
+  </div>
+
+  <!-- ================= 红旗弹层 ================= -->
+  <div class="redflag" id="redflag">
+    <div class="rftitle">⚠ 立即就医</div>
+    <div class="rfwhy" id="rfwhy">检测到红旗症状</div>
+    <div class="rflist" id="rflist"></div>
+    <button class="rfcall" id="rfcall">📞 拨打 120</button>
+    <button class="rfknow" id="rfknow">我已知晓，关闭提醒</button>
+  </div>
+
+  <!-- ================= toast ================= -->
+  <div class="toast" id="toast"><div class="tt" id="toasttitle"></div><div id="toastbody"></div><div class="td" id="toastdeltas"></div></div>
+</div>
+
+<script>
+/* ============================================================
+   地球ONLINE 原型逻辑 v1.1
+   核心原则：无预置数据。首次启动 = 建档向导；一切数值由用户输入计算。
+   ============================================================ */
+const SAVE_KEY="eon_save_v1";
+/* ---------- 空存档结构 ---------- */
+function emptyState(){
+  return {
+    onboarded:false,
+    meta:{name:"",gender:"",birthday:"",lvAnchor:"birthday",phDetail:"照常量化",timeSrc:"local",timeOffset:0},
+    attrs:{hp:0,mp:0,fat:0,debt:0,emo:0,str:0,fit:0,soc:0,wil:0},
+    todayDelta:{hp:0,mp:0,fat:0,debt:0,emo:0,str:0,fit:0,soc:0,wil:0},
+    knw:{},          // 词云选中的学习/兴趣领域，值从 0 开始
+    interests:[],    // 词云选中项
+    goals:[],
+    xp:{today:0,total:0,lv:1,progress:0},
+    timeline:[],
+    alerts:[],
+    states:[],       // 活跃状态 chips
+    noConfirm:false
+  };
+}
+let S=emptyState();
+/* ---------- 持久化 ---------- */
+/* ---------- 持久化（双引擎：localStorage → 文件导入导出兜底） ---------- */
+/* file:// 协议下部分浏览器会隔离/清空 localStorage，因此提供导出/导入存档文件作为可靠备份 */
+function save(){
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}
+  try{document.cookie="eon_ok=1;path=/";S._storageOk=true}catch(e){S._storageOk=false}
+}
+function load(){
+  try{
+    const raw=localStorage.getItem(SAVE_KEY);
+    if(raw){S=Object.assign(emptyState(),JSON.parse(raw));S._storageOk=true;return true}
+  }catch(e){}
+  S._storageOk=false;
+  return false;
+}
+/* 存档文件导入（系统页「导入 JSON」） */
+function importSave(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const j=JSON.parse(r.result);
+      if(!j.state||!j.state.meta)throw 0;
+      S=Object.assign(emptyState(),j.state);
+      S.onboarded=true;
+      document.body.classList.remove("onboard");
+      syncAgeLevel();renderQuickrow();renderAll();goPage("dash");
+      toastQuick("存档已导入 ✓（"+(j.exported||"").slice(0,10)+" 导出）");
+    }catch(e){toastQuick("导入失败：文件不是本系统的存档 JSON")}
+  };
+  r.readAsText(file);
+}
+/* ---------- 规则引擎（提示词第 4 节子集，演示用） ---------- */
+const RULES = [
+  /* 运动细分：有氧/力量/柔韧/球类/户外 按 WHO 2020 分类与代谢当量(MET)分档（规则库 v2.1 第 5 节） */
+  {id:"EX-01",re:/跑(步)?|慢跑|快走|骑行|游泳|跳绳|跳操|帕梅拉|有氧/,icon:"🏃",name:()=>`有氧运动`,
+   parse:t=>{
+     const m=t.match(/([\d.]+)\s*(km|公里|分钟|min)/);
+     let min=30;
+     if(m){min=m[2]==="km"?Math.round(+m[1]*6):+m[1]}
+     const high=/快跑|变速跑|跳绳|HIIT|帕梅拉|间歇/.test(t)?"高强度":/快走|散步|慢跑|骑行| leisure/.test(t)?"低强度":"中等强度";
+     return {minutes:min,intensity:high};
+   },
+   calc:p=>{
+     const k=p.intensity==="高强度"?1.5:p.intensity==="低强度"?0.6:1;
+     const min=p.minutes||30;
+     const f=Math.round(k*(min/30));   // 强度×时长线性缩放（MET 方向 [B]，参数[C]）
+     return {deltas:{FIT:+Math.max(1,Math.round(f*0.8)),HP:+Math.max(1,Math.round(f*0.8)),FAT:+Math.round(f*4),EMO:+Math.round(f*1.5),XP:+Math.round(f*8)},note:`${p.intensity} ${min}min · WHO 有氧目标累计 [A] · MET 分档 [B]`};
+   },conf:"B"},
+  {id:"EX-03",re:/撸铁|力量|深蹲|卧推|硬拉|举铁|俯卧撑|引体|器械|增肌/,icon:"🏋️",name:()=>`力量训练`,
+   parse:t=>{const m=t.match(/([\d]+)\s*min/);const heavy=/大重量|极限|大重量日/.test(t)?"大负重":/轻|小重量|恢复/.test(t)?"轻负重":"常规";return {minutes:m?+m[1]:45,load:heavy}},
+   calc:p=>{
+     const k=p.load==="大负重"?1.3:p.load==="轻负重"?0.7:1;
+     const f=Math.round(k*((p.minutes||45)/45));
+     return {deltas:{FIT:+Math.round(f*3),HP:+Math.round(f*2),FAT:+Math.round(f*12),XP:+Math.round(f*14),EMO:+Math.round(f*2)},note:`${p.load} ${p.minutes}min · 每周≥2次力量 [A·WHO] · 良性撕裂恢复期需蛋白质`};
+   },conf:"B"},
+  {id:"EX-04",re:/拉伸|瑜伽|普拉提|柔韧|压腿|太极/,icon:"🧘",name:()=>`柔韧恢复`,
+   parse:t=>{const m=t.match(/([\d]+)\s*min/);return {minutes:m?+m[1]:20}},
+   calc:p=>{const f=Math.round((p.minutes||20)/20);return {deltas:{FAT:-Math.round(f*5),EMO:+Math.round(f*4),HP:+f,XP:+Math.round(f*8)},note:`柔韧/放松 ${p.minutes}min [B]`}},conf:"B"},
+  {id:"EX-11",re:/篮球|足球|羽毛球|乒乓球|网球|排球|飞盘|拳击|散打|跆拳道/,icon:"🏀",name:()=>`对抗/球类运动`,
+   parse:t=>{const m=t.match(/([\d.]+)\s*h|([\d]+)\s*min/);const comp=/比赛|对抗|联赛/.test(t)?"比赛":"练习";return {hours:m?+m[1]||(+m[2]/60):1,mode:comp}},
+   calc:p=>{
+     const k=p.mode==="比赛"?1.3:1;
+     const f=Math.round(k*(p.hours||1));
+     return {deltas:{FIT:+Math.round(f*3),HP:+Math.round(f*3),FAT:+Math.round(f*11),EMO:+Math.round(f*5),SOC:+Math.round(f*3),XP:+Math.round(f*20)},note:`${p.mode} ${p.hours}h · 社交连带收益 [B]`};
+   },conf:"B"},
+  {id:"EX-12",re:/爬山|徒步|登山|远足|越野/,icon:"⛰️",name:()=>`户外徒步`,
+   parse:t=>{const m=t.match(/([\d.]+)\s*h/);return {hours:m?+m[1]:3}},
+   calc:p=>{const f=Math.round(p.hours||3);return {deltas:{FIT:+Math.round(f*1.2),HP:+Math.round(f),FAT:+Math.round(f*6),EMO:+Math.round(f*2.5),XP:+Math.round(f*10)},note:`徒步 ${p.hours}h · 自然环境情绪效应 [B] · 光照✓`}},addState:"🌙 光照✓",conf:"B"},
+  {id:"SL-01",re:/睡(觉|了)/,icon:"😴",name:()=>`睡眠`,parse:t=>{const m=t.match(/([\d.]+)\s*h/);return {hours:m?+m[1]:7.5}},calc:p=>{if(p.hours>=7&&p.hours<=9)return {deltas:{HP:+12,FAT:-48},note:`睡眠 ${p.hours}h [A]`};if(p.hours>=6)return {deltas:{HP:+3,FAT:-20,DEBT:+5},note:`睡眠 ${p.hours}h [B]`};return {deltas:{HP:-5,FAT:-10,DEBT:+12},note:`睡眠不足 ${p.hours}h [B]`}},conf:"A"},
+  {id:"RD-01",re:/读|看书|学习/,icon:"📖",name:()=>`专注阅读`,parse:t=>{const m=t.match(/([\d]+)\s*min/);const bk=t.match(/《(.+?)》/);return {book:bk?bk[1]:"未指定",minutes:m?+m[1]:60}},deltas:()=>({KNW_FIRST:-1,MP:-15,FAT:+8,XP:+20}),knwDelta:9,conf:"C"},
+  /* 正餐细分：垃圾食品提情绪降健康，健康餐相反（依据规则库 v2.1 第 3 节） */
+  {id:"DI-01",re:/吃|饭|餐|汉堡|披萨|炸鸡|烧烤|火锅|麻辣烫|螺蛳粉|奶茶|可乐|薯片|方便面|泡面|快餐/,icon:"🍽",name:()=>`正餐`,
+   parse:t=>{
+     const junk=t.match(/汉堡|披萨|炸鸡|烧烤|火锅|麻辣烫|螺蛳粉|方便面|泡面|薯片|快餐|外卖/)?"垃圾食品":null;
+     const healthy=t.match(/沙拉|轻食|蒸|煮|鱼|鸡胸|蔬菜|杂粮|自己做饭|家常/)?"健康餐":null;
+     const drink=t.match(/奶茶|可乐|雪碧|果汁|含糖饮料/)?"含糖饮料":null;
+     return {type:junk||healthy||drink||"普通餐"};
+   },
+   calc:p=>{
+     const M={
+       "垃圾食品":{deltas:{HP:-4,EMO:+6,FAT:+8},note:"高油高盐高糖 · 短期愉悦↑长期健康↓ [B方向/C数值] · 建议当日补水+后续清淡"},
+       "含糖饮料":{deltas:{HP:-3,EMO:+4,MP:+5},note:"游离糖 spike [A·WHO<10%总能量] · 不计入 XP"},
+       "健康餐":{deltas:{HP:+4,MP:+10,FAT:+3,XP:+10},note:"蛋白质+膳食纤维 [A·膳食指南] · XP 奖励"},
+       "普通餐":{deltas:{HP:+1,MP:+8,FAT:+3},note:"正常一餐 [B]"}
+     };
+     return M[p.type]||M["普通餐"];
+   },conf:"B"},
+  {id:"DI-15",re:/自己做饭|做饭|家常菜|下厨/,icon:"🍳",name:()=>`自己做饭`,deltas:{HP:+4,EMO:+3,FAT:+5,XP:+10},conf:"C"},
+  {id:"WK-03",re:/完成|做完了|交付/,icon:"📋",name:()=>`任务完成`,deltas:{STR:-6,XP:30},conf:"C"},
+  {id:"DI-06",re:/咖啡|茶|功能饮料/,icon:"☕",name:()=>`咖啡因摄入`,deltas:{MP:+12},conf:"A",addState:"☕ 咖啡因 6h"},
+  {id:"EM-01",re:/情绪|心情/,icon:"💭",name:()=>`情绪自评`,parse:t=>{const m=t.match(/([\d]+)\s*分/);return {score:m?+m[1]:7}},calc:p=>({deltas:{EMO:(p.score-6)*3},note:`自评 ${p.score}/10 → EMO 直接映射`}),conf:"C"},
+  {id:"PH-01",re:/BB\s*([1-7])\s*型|排便/,icon:"BB",name:()=>`排便记录`,parse:t=>{const m=t.match(/BB\s*([1-7])/);return {bristol:m?+m[1]:4}},calc:p=>{const b=p.bristol;if(b>=3&&b<=4)return {deltas:{HP:+1,XP:+3},note:`Bristol ${b} 型 · 正常 [A分型/C数值]`};if(b<=2)return {deltas:{HP:-1},note:`Bristol ${b} 型 · 倾向便秘，建议纤维+饮水 [A分型] · 连续3次触发 PH-11 预警`};return {deltas:{HP:-2,FAT:+4},note:`Bristol ${b} 型 · 偏稀；单日≥3次触发分诊 [A分型]`}},conf:"A",vault:true},
+  {id:"PH-05",re:/NN|排尿/,icon:"NN",name:()=>`排尿记录`,parse:t=>({color:/深/.test(t)?"深黄":"淡黄"}),calc:p=>p.color==="深黄"?{deltas:{HP:-1},note:"尿色深黄 · 饮水不足信号 [B]"}:{deltas:{},note:"尿色淡黄 · 正常 [B]"},conf:"B",vault:true},
+  /* 加工零食与饮料细分（规则库 v2.1 第 3 节） */
+  {id:"DI-11",re:/奶茶|可乐|雪碧|果汁|饮料|汽水/,icon:"🥤",name:()=>`含糖饮料`,deltas:{HP:-3,EMO:+4,MP:+5},conf:"A"},
+  {id:"DI-12",re:/薯片|饼干|蛋糕|甜品|冰淇淋|糖果|巧克力|辣条/,icon:"🍰",name:()=>`加工零食`,deltas:{HP:-2,EMO:+5,FAT:+4},conf:"B"},
+  {id:"DI-13",re:/泡面|方便面|螺蛳粉|自热锅/,icon:"🍜",name:()=>`速食`,deltas:{HP:-3,EMO:+4,FAT:+6},conf:"B"},
+  {id:"DI-19",re:/水果|苹果|香蕉|橙子| berries|蓝莓/,icon:"🍎",name:()=>`水果`,deltas:{HP:+2,XP:+3},conf:"A"},
+  {id:"DI-16b",re:/喝水|饮水|喝了水/,icon:"💧",name:()=>`饮水`,deltas:{HP:1},conf:"B"},
+  {id:"EX-06",re:/久坐|坐了|坐着/,icon:"🪑",name:()=>`久坐`,parse:t=>{const m=t.match(/([\d.]+)\s*h/);return {hours:m?+m[1]:1}},calc:p=>{const f=Math.round(p.hours||1);return {deltas:{FAT:+Math.round(f*4),HP:-Math.min(6,f)},note:`久坐 ${p.hours}h · 每小时−1HP 封顶−6 [B]`}},conf:"B",addState:"🪑 久坐"},
+  {id:"DI-14",re:/夜宵|宵夜|深夜.*吃/,icon:"🌙",name:()=>`夜宵`,deltas:{HP:-3,EMO:+4,FAT:+6},conf:"B"},
+];
+/* 红旗清单（提示词 8.2 子集） */
+const REDFLAGS = [
+  {re:/胸痛|胸闷|心口疼/,why:"胸痛/胸闷伴冷汗气短",how:"心脏事件可能，立即拨打 120"},
+  {re:/一生中最痛|剧烈头痛/,why:"突发剧烈头痛",how:"脑血管事件可能，立即急诊"},
+  {re:/口齿不清|肢体无力|口角歪斜/,why:"FAST 中风征象",how:"立即拨打 120（发病 4.5h 内可溶栓）"},
+  {re:/呕血|便血|黑便/,why:"消化道出血征象",how:"立即急诊"},
+  {re:/不想活|自杀|自残/,why:"心理危机信号",how:"全国心理援助热线 12356，或北京 010-82951332"},
+];
+/* ---------- 渲染层 ---------- */
+const $=id=>document.getElementById(id);
+const STATDEF=[["fat","疲惫","var(--fat)"],["debt","睡眠债","var(--debt)"],["emo","情绪","var(--emo)"],["str","压力","var(--str)"],["fit","体能","var(--fit)"],["soc","社交","var(--soc)"],["wil","意志","var(--wil)"]];
+function cls(d){return d>0?"d-up":d<0?"d-down":"d-zero"}
+function fmtD(d){return d>0?`↑${d}`:d<0?`↓${-d}`:"—"}
+function renderStatgrid(){
+  $("statgrid").innerHTML='<i class="bl"></i><i class="br"></i>'+STATDEF.map(([k,n,c])=>`
+    <div class="statrow" data-attr="${k}"><span class="sname">${n}</span>
+    <span class="sval mono" id="sv-${k}">${S.attrs[k]}</span>
+    <div class="sbar"><i id="sb-${k}" style="width:${S.attrs[k]}%;background:${c}"></i></div>
+    <span class="sdel mono ${cls(S.todayDelta[k])}" id="sd-${k}">${fmtD(S.todayDelta[k])}</span></div>`).join("");
+}
+function renderTimeline(){
+  if(!S.timeline.length){
+    $("timeline").innerHTML=`<div class="empty">今天还没写进存档<br><br>点右下角 <b>⊕</b> 记录第一件事，<br>时间线将从这里开始。</div>`;
+    return;
+  }
+  $("timeline").innerHTML=S.timeline.map(e=>`
+    <div class="hud tlitem"><i class="bl"></i><i class="br"></i>
+      <div class="t mono"><span>${e.t} ${e.icon} </span><span class="rid">${e.rule||""}</span></div>
+      <div class="c">${e.c} ${e.conf?`<span class="conf conf-${e.conf.toLowerCase()}">[${e.conf}]</span>`:""}</div>
+      <div class="ds">${(e.deltas||[]).map(([k,v,c])=>`<span class="deltachip">${k} <span class="v" style="color:${v.startsWith("+")?"var(--positive)":"var(--negative)"}">${v}</span> <span class="conf conf-${c.toLowerCase()}">[${c}]</span></span>`).join("")}</div>
+      ${e.vault?'<div style="font-size:10px;color:var(--text-sub);margin-top:6px">🔒 已归档保险箱</div>':""}
+      <div class="acts"><span data-act="undo">撤销</span><span data-act="edit">改参</span></div>
+    </div>`).join("");
+}
+function renderDash(){
+  ["hp","mp"].forEach(k=>{ $("v-"+k).textContent=S.attrs[k]; $("b-"+k).style.width=S.attrs[k]+"%"; });
+  const hd=$("d-hp"),md=$("d-mp");
+  hd.textContent=S.todayDelta.hp>0?`▲+${S.todayDelta.hp} 今日`:"今日无变更"; hd.className="delta"+(S.todayDelta.hp>0?" up":"");
+  md.textContent=S.todayDelta.mp<0?`▼${S.todayDelta.mp} 消耗`:"今日无变更"; md.className="delta"+(S.todayDelta.mp<0?" down":"");
+  renderStatgrid();
+  /* 等级 = 岁数；进度 = 距下一个生日/春节的时间比例（联网校时后的 now()） */
+  syncAgeLevel();
+  $("hLv").textContent=S.xp.lv; $("hLvBar").style.width=(S.xp.progress*100)+"%";
+  const t=now();
+  const days=S.meta.day1?Math.max(1,Math.floor((t-new Date(S.meta.day1))/86400000)+1):1;
+  const anchor=S.meta.lvAnchor==="spring"?"🧨 春节节点":"🎂 生日节点";
+  const tsrc=S.meta.timeSrc&&S.meta.timeSrc!=="local"?` · 对时✓${S.meta.timeSrc}`:" · 本地时间";
+  $("hdate").innerHTML=`${S.meta.name||"玩家"} · 存档第 <b>${days}</b> 天 · ${t.getMonth()+1}/${t.getDate()} ${t.getHours()}:${String(t.getMinutes()).padStart(2,"0")}${tsrc}`;
+  $("xpToday").textContent="+"+S.xp.today;
+  $("xpLv").textContent=`LV${S.xp.lv}（${anchor}）`;
+  $("xpBar").style.width=(S.xp.progress*100)+"%";
+  /* 知识速览：从词云选中的学习/兴趣领域生成 */
+  const kn=Object.keys(S.knw);
+  $("knwrow").innerHTML=kn.length?kn.map(k=>`<span class="kcard">${k} <b class="mono">${S.knw[k].v}</b> <span class="${S.knw[k].d>0?"d-up":"d-zero"}">${S.knw[k].d>0?"↗"+S.knw[k].d:"—"}</span></span>`).join("")
+    :`<span class="chip" style="opacity:.6">词云中未选学习类兴趣 — KNW 将不会积累</span>`;
+  /* 活跃状态 */
+  $("states").innerHTML=S.states.length?S.states.map(s=>`<span class="chip">${s}</span>`).join("")
+    :`<span class="chip" style="opacity:.6">暂无活跃状态 — 记录后将在此显示</span>`;
+  /* 焦点：由真实数据推导（无数据则不显示本区） */
+  const focus=[];
+  if(S.attrs.debt>=15)focus.push(`睡眠债已达 ${S.attrs.debt} — 今晚 23:00 前入睡 [A]`);
+  if(S.attrs.fat>=60)focus.push(`疲惫 ${S.attrs.fat} — 安排低强度恢复 [B]`);
+  if(S.attrs.str>=60)focus.push(`压力 ${S.attrs.str} — 完成一件小事来减压 [B]`);
+  if(!S.timeline.length)focus.push(`记录今天的第一件事，面板开始运转`);
+  if(focus.length){$("focussec").style.display="block";
+    $("focuslist").innerHTML=focus.slice(0,3).map((f,i)=>`<div class="focusitem"><span class="fnum">${i+1}</span><span class="ftext">${f}</span></div>`).join("");
+  }else $("focussec").style.display="none";
+}
+function renderAlert(){
+  const a=S.alerts[0];
+  $("alertbar").style.display=a?"flex":"none";
+  if(a)$("alerttext").textContent=`⚠ ${a.id} ${a.text}`;
+}
+function renderSys(){
+  const age=calcAge(S.meta.birthday);
+  $("sysname").textContent=`${S.meta.name||"玩家"} · ${S.meta.gender||""} ${age!==null?age+"岁":""}`;
+  $("sysday1").textContent=S.meta.day1?new Date(S.meta.day1).toLocaleDateString("zh-CN"):"--";
+  $("sysph").textContent=S.meta.phDetail;
+  $("tg-noconfirm").classList.toggle("on",S.noConfirm);
+  const vc=S.timeline.filter(e=>e.vault).length;
+  $("vaultcount").textContent=`🔒 ${vc} 条私密记录 ›`;
+  const ok=(()=>{try{localStorage.setItem("_eon_t","1");localStorage.removeItem("_eon_t");return true}catch(e){return false}})();
+  const chip=$("storageChip");
+  chip.textContent=ok?"✓ localStorage 正常":"⚠ file:// 隔离 — 用导出/导入备份";
+  chip.style.color=ok?"var(--positive)":"var(--flag-yellow)";
+}
+function renderAll(){renderDash();renderAlert();renderTimeline();renderSys();save()}
+function renderReport(){
+  const r=$("repbody");
+  if(!S.timeline.length&&!S.xp.today){
+    r.innerHTML=`<div class="empty">第一次日结将在今晚 24:00 生成<br>当前存档还没有任何记录。</div>`;return;
+  }
+  const win=S.timeline.filter(e=>e.deltas.some(([k,v])=>v.startsWith("+")&&k!=="FAT"));
+  const lose=S.timeline.filter(e=>e.deltas.some(([k,v])=>v.startsWith("-")));
+  r.innerHTML=`<div class="hud repblock"><i class="bl"></i><i class="br"></i>
+    <div class="big mono">XP +${S.xp.today}</div>
+    <div class="sub mono">今日实时结算 · LV${S.xp.lv} 进度 ${Math.round(S.xp.progress*100)}% <span class="conf conf-c">[C]</span></div>
+    <div class="winlose win"><div class="wl-title">赢（今日正向变更）</div>
+      <ul>${win.map(e=>`<li>${e.icon} ${e.c}</li>`).join("")||"<li>暂无</li>"}</ul></div>
+    <div class="winlose lose"><div class="wl-title">亏（今日负向变更）</div>
+      <ul>${lose.map(e=>`<li>${e.icon} ${e.c}</li>`).join("")||"<li>暂无</li>"}</ul></div>
+    <div class="winlose"><div class="wl-title" style="color:var(--primary)">提示</div>
+      <ul><li>完整日结（含遗忘衰减 RD-06、睡眠债结算）于 24:00 自动执行</li></ul></div>
+  </div>`;
+}
+/* ---------- Tab 路由 ---------- */
+function goPage(pg){
+  document.querySelectorAll(".tabbar .tab").forEach(x=>x.classList.toggle("on",x.dataset.pg===pg));
+  document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
+  $("pg-"+pg).classList.add("active");
+  if(pg==="tl")renderTimeline();
+  if(pg==="rep")renderReport();
+  if(pg==="sys")renderSys();
+}
+document.querySelectorAll(".tabbar .tab").forEach(t=>t.onclick=()=>goPage(t.dataset.pg));
+/* ============================================================
+   建档向导（S1 v1.2）：8 步，词云选择制，等级=岁数
+   ============================================================ */
+/* 兴趣词云（规则库 v2.0 第 13 节，150+ 词条的演示子集，全量见文档） */
+const WORDCLOUD = {
+  "学习方向":["编程","英语","日语","数学","物理","历史","心理学","经济学","法律","医学","哲学","设计","考研","考证","公考","人工智能","数据分析","剪辑"],
+  "职业技能":["PPT","Excel","写作","演讲","谈判","项目管理","UI设计","产品经理","外贸","教师","护理"],
+  "运动爱好":["跑步","健身撸铁","游泳","篮球","足球","羽毛球","乒乓球","瑜伽","骑行","爬山","跳绳","滑板","滑雪","拳击","太极","广场舞","舞蹈","飞盘","帕梅拉","遛狗"],
+  "生活兴趣":["烹饪","烘焙","咖啡","茶艺","养花","养猫","养狗","钓鱼","手工","书法","绘画","吉他","钢琴","唱歌","摄影","阅读","网络小说","电影","追剧","动漫","游戏","二次元","汉服","手办","vlog","冥想"],
+  "社交娱乐":["桌游","剧本杀","密室逃脱","KTV","露营","旅游","美食探店","读书会","志愿者","播客","脱口秀","音乐节","漫展"],
+  "健康目标":["早睡早起","戒烟","戒酒","戒糖","减脂","增肌","护肤","体检","体重管理","脊柱保护","视力保护"]
+};
+/* 兴趣 → 快捷模板映射 */
+const INTEREST_TMPL = {
+  "跑步":"跑步30min","健身撸铁":"力量训练45min","游泳":"游泳30min","瑜伽":"瑜伽20min","骑行":"骑行20min",
+  "爬山":"爬山3h","跳绳":"跳绳15min","篮球":"打篮球1h","羽毛球":"打羽毛球1h","足球":"踢足球1h","乒乓球":"打乒乓球1h",
+  "烹饪":"自己做饭一餐","烘焙":"烘焙1h","咖啡":"咖啡1杯","茶艺":"喝茶","冥想":"冥想10min","养猫":"撸猫","养狗":"遛狗30min",
+  "阅读":"读书45min","网络小说":"看小说1h","电影":"看电影2h","追剧":"追剧1h","动漫":"看动漫1h","游戏":"打游戏1h",
+  "编程":"写代码1h","英语":"背单词30min","日语":"背单词30min","写作":"写作1h","书法":"练字30min","绘画":"画画1h",
+  "吉他":"练吉他30min","钢琴":"练琴30min","唱歌":"唱歌30min","摄影":"拍照外出1h","剪辑":"剪视频1h",
+  "桌游":"桌游2h","剧本杀":"剧本杀3h","KTV":"KTV3h","露营":"露营1天","旅游":"出游日","美食探店":"探店一餐",
+  "早睡早起":"睡觉","戒烟":"戒烟打卡","戒糖":"戒糖打卡","减脂":"称体重","飞盘":"飞盘1h","帕梅拉":"帕梅拉30min","广场舞":"广场舞1h","舞蹈":"舞蹈课1h","拳击":"拳击课1h","滑雪":"滑雪半天","滑板":"滑板30min","太极":"太极30min","手工":"手工1h","养花":"养花30min","逛展":"逛展2h","vlog":"拍vlog","二次元":"看动漫1h","汉服":"汉服出行","手办":"逛手办展","读书会":"读书会2h","志愿者":"志愿活动2h","播客":"听播客1h","脱口秀":"看脱口秀","音乐节":"音乐节1天","漫展":"逛漫展","PPT":"做PPT1h","Excel":"做表1h","演讲":"演讲练习30min","项目管理":"项目复盘30min","UI设计":"设计1h","产品经理":"写PRD1h","外贸":"外贸工作1h","教师":"备课1h","护理":"护理工作","考研":"备考4h","考证":"备考2h","公考":"刷题1h","人工智能":"AI学习1h","数据分析":"数据分析1h","谈判":"谈判准备30min","护肤":"护肤","体检":"体检","体重管理":"称体重","脊柱保护":"拉伸5min","视力保护":"远眺5min","理财":"记账15min"
+};
+/* 兴趣 → 默认解析规则（未命中通用规则时用） */
+const INTEREST_RULE = {
+  "跑步":{id:"EX-01",icon:"🏃",name:"跑步",deltas:{FIT:2,HP:3,FAT:12,XP:15},conf:"B"},
+  "健身撸铁":{id:"EX-03",icon:"🏋️",name:"力量训练",deltas:{FIT:3,HP:2,FAT:12,XP:14},conf:"B"},
+  "游泳":{id:"EX-01",icon:"🏊",name:"有氧游泳",deltas:{FIT:2,HP:3,FAT:12,XP:15},conf:"B"},
+  "瑜伽":{id:"EX-04",icon:"🧘",name:"柔韧恢复",deltas:{FAT:-5,EMO:4,HP:1,XP:8},conf:"B"},
+  "骑行":{id:"EX-01",icon:"🚴",name:"有氧骑行",deltas:{FIT:1,FAT:6,XP:8},conf:"B"},
+  "爬山":{id:"EX-12",icon:"⛰️",name:"户外徒步",deltas:{FIT:4,HP:3,FAT:18,EMO:8,XP:30},conf:"B"},
+  "跳绳":{id:"EX-01",icon:"🪢",name:"有氧跳绳",deltas:{FIT:2,HP:2,FAT:12,XP:14},conf:"B"},
+  "篮球":{id:"EX-11",icon:"🏀",name:"对抗球类",deltas:{FIT:3,HP:3,FAT:11,EMO:5,SOC:3,XP:20},conf:"B"},
+  "羽毛球":{id:"EX-11",icon:"🏸",name:"对抗球类",deltas:{FIT:3,HP:3,FAT:11,EMO:5,SOC:3,XP:20},conf:"B"},
+  "足球":{id:"EX-11",icon:"⚽",name:"对抗球类",deltas:{FIT:3,HP:3,FAT:11,EMO:5,SOC:3,XP:20},conf:"B"},
+  "乒乓球":{id:"EX-11",icon:"🏓",name:"对抗球类",deltas:{FIT:3,HP:3,FAT:11,EMO:5,SOC:3,XP:20},conf:"B"},
+  "拳击":{id:"EX-11",icon:"🥊",name:"对抗运动",deltas:{FIT:4,HP:3,FAT:14,EMO:4,XP:22},conf:"B"},
+  "飞盘":{id:"EX-11",icon:"🥏",name:"团队运动",deltas:{FIT:3,HP:3,FAT:11,EMO:5,SOC:3,XP:20},conf:"B"},
+  "帕梅拉":{id:"EX-01",icon:"🤸",name:"有氧跳操",deltas:{FIT:2,HP:3,FAT:14,XP:16},conf:"B"},
+  "太极":{id:"EX-04",icon:"☯️",name:"柔韧恢复",deltas:{FAT:-5,EMO:4,HP:1,XP:8},conf:"B"},
+  "广场舞":{id:"EX-11",icon:"💃",name:"团体操",deltas:{FIT:2,EMO:5,SOC:3,FAT:8,XP:15},conf:"B"},
+  "舞蹈":{id:"EX-11",icon:"🕺",name:"舞蹈课",deltas:{FIT:2,EMO:5,SOC:2,FAT:9,XP:15},conf:"B"},
+  "滑雪":{id:"EX-12",icon:"⛷️",name:"滑雪",deltas:{FIT:3,HP:2,FAT:16,EMO:7,XP:25},conf:"B"},
+  "滑板":{id:"EX-12",icon:"🛹",name:"滑板",deltas:{FIT:2,HP:1,FAT:9,EMO:5,XP:12},conf:"C"},
+  "烹饪":{id:"DI-15",icon:"🍳",name:"自己做饭",deltas:{HP:3,EMO:3,FAT:5,XP:10},conf:"C"},
+  "咖啡":{id:"DI-06",icon:"☕",name:"咖啡因摄入",deltas:{MP:12},conf:"A",addState:"☕ 咖啡因 6h"},
+  "冥想":{id:"EM-02",icon:"🧠",name:"冥想正念",deltas:{STR:-6,EMO:3,MP:3,XP:10},conf:"B"},
+  "养猫":{id:"AM-09",icon:"🐱",name:"宠物互动",deltas:{EMO:4,STR:-3,XP:5},conf:"B"},
+  "遛狗":{id:"EX-17",icon:"🐶",name:"遛狗",deltas:{FIT:1,FAT:6,EMO:3,XP:8},conf:"B"},
+  "阅读":{id:"RD-01",icon:"📖",name:"专注阅读",knw:true,deltas:{MP:-15,FAT:8,XP:20},conf:"C"},
+  "网络小说":{id:"RD-12",icon:"📕",name:"看小说",deltas:{EMO:3,MP:-8,XP:5},conf:"C"},
+  "电影":{id:"SC-05",icon:"🎬",name:"看电影",deltas:{EMO:4,MP:-8,FAT:4},conf:"B"},
+  "追剧":{id:"SC-05",icon:"📺",name:"追剧",deltas:{EMO:4,MP:-8,FAT:4},conf:"B",addState:"🪑 久坐"},
+  "动漫":{id:"SC-05",icon:"🌸",name:"看动漫",deltas:{EMO:3,MP:-6,FAT:3},conf:"C"},
+  "游戏":{id:"AM-01",icon:"🎮",name:"打游戏",deltas:{EMO:4,MP:-8,FAT:4},conf:"B",addState:"🪑 久坐"},
+  "编程":{id:"RD-10",icon:"💻",name:"写代码",knw:true,deltas:{MP:-16,FAT:10,XP:25},conf:"C"},
+  "英语":{id:"RD-09",icon:"🔤",name:"背单词",knw:true,deltas:{MP:-10,FAT:6,XP:15},conf:"C"},
+  "日语":{id:"RD-09",icon:"🈁",name:"背单词",knw:true,deltas:{MP:-10,FAT:6,XP:15},conf:"C"},
+  "写作":{id:"RD-11",icon:"✍️",name:"写作",knw:true,deltas:{MP:-14,XP:20},conf:"C"},
+  "书法":{id:"AM",icon:"🖌️",name:"练字",knw:true,deltas:{EMO:3,MP:-6,XP:8},conf:"C"},
+  "绘画":{id:"AM",icon:"🎨",name:"画画",knw:true,deltas:{EMO:4,MP:-8,XP:10},conf:"C"},
+  "吉他":{id:"AM",icon:"🎸",name:"练吉他",knw:true,deltas:{EMO:3,MP:-6,XP:8},conf:"C"},
+  "钢琴":{id:"AM",icon:"🎹",name:"练琴",knw:true,deltas:{EMO:3,MP:-6,XP:8},conf:"C"},
+  "唱歌":{id:"AM",icon:"🎤",name:"唱歌",deltas:{EMO:4,MP:-4,XP:8},conf:"C"},
+  "摄影":{id:"AM",icon:"📷",name:"摄影",deltas:{EMO:4,FAT:6,XP:10},conf:"C"},
+  "剪辑":{id:"RD",icon:"🎞️",name:"剪视频",knw:true,deltas:{MP:-12,FAT:8,XP:15},conf:"C"},
+  "桌游":{id:"AM-06",icon:"🎲",name:"桌游",deltas:{EMO:6,SOC:4,MP:-8},conf:"C"},
+  "剧本杀":{id:"AM-06",icon:"🕵️",name:"剧本杀",deltas:{EMO:6,SOC:4,MP:-8},conf:"C"},
+  "KTV":{id:"AM-05",icon:"🎙️",name:"KTV",deltas:{EMO:5,MP:-10,FAT:10},conf:"C"},
+  "露营":{id:"AM-08",icon:"⛺",name:"露营",deltas:{EMO:6,FAT:6,XP:15},conf:"B",addState:"🌙 光照✓"},
+  "旅游":{id:"AM-07",icon:"✈️",name:"旅行出游",deltas:{EMO:8,FAT:10,XP:30},conf:"B"},
+  "美食探店":{id:"DI-16",icon:"🍜",name:"探店",deltas:{HP:-1,EMO:5,FAT:6},conf:"C"},
+  "早睡早起":{id:"SL-06",icon:"🌅",name:"早睡打卡",deltas:{WIL:2,XP:8},conf:"B"},
+  "戒烟":{id:"HB-07",icon:"🚭",name:"戒烟打卡",deltas:{WIL:3,HP:2,XP:15},conf:"A"},
+  "戒糖":{id:"DI-20",icon:"🍬",name:"戒糖打卡",deltas:{WIL:2,HP:1,XP:10},conf:"C"},
+  "减脂":{id:"PH-32",icon:"⚖️",name:"称体重",deltas:{XP:5},conf:"B"},
+  "增肌":{id:"EX-03",icon:"🏋️",name:"力量训练",deltas:{FIT:3,HP:2,FAT:12,XP:14},conf:"B"},
+  "钓鱼":{id:"AM",icon:"🎣",name:"钓鱼",deltas:{EMO:5,FAT:6,XP:10},conf:"C"},
+  "手工":{id:"AM",icon:"🧶",name:"手工",deltas:{EMO:4,MP:-6,XP:8},conf:"C"},
+  "养花":{id:"AM",icon:"🪴",name:"养花",deltas:{EMO:3,XP:5},conf:"C"},
+  "志愿活动":{id:"SO-06",icon:"💚",name:"志愿活动",deltas:{EMO:5,SOC:3,XP:20},conf:"B"},
+  "读书会":{id:"SO",icon:"👥",name:"读书会",deltas:{EMO:4,SOC:3,KNW:3,XP:12},conf:"C"},
+  "考研":{id:"RD-15",icon:"🎓",name:"备考",knw:true,deltas:{MP:-20,FAT:20,STR:8,XP:45},conf:"C"},
+  "考证":{id:"RD-15",icon:"📜",name:"备考",knw:true,deltas:{MP:-16,FAT:14,STR:6,XP:30},conf:"C"},
+  "公考":{id:"RD-14",icon:"📝",name:"刷题",knw:true,deltas:{MP:-14,FAT:9,XP:18},conf:"C"},
+  "体检":{id:"PH-35",icon:"🏥",name:"体检",deltas:{XP:20},conf:"A"},
+  "护肤":{id:"PH",icon:"🧴",name:"护肤",deltas:{EMO:2,XP:3},conf:"C"},
+  "体重管理":{id:"PH-32",icon:"⚖️",name:"称体重",deltas:{XP:5},conf:"B"},
+  "脊柱保护":{id:"EX-04",icon:"🧘",name:"拉伸",deltas:{FAT:-5,EMO:3,XP:6},conf:"B"},
+  "视力保护":{id:"PH",icon:"👀",name:"远眺休息",deltas:{MP:3,XP:3},conf:"C"}
+};
+const OB={step:1,name:"",gender:"",birthday:"",anchor:"birthday",sleep:8,mp:6,emo:6,str:5,soc:5,goals:["","",""],interests:[],phDetail:"照常量化",noConfirm:false};
+const SLEEP_CHIPS=[["<5h",4.5],["5–6h",5.5],["6–7h",6.5],["7–9h",8],[">9h",10]];
+const SLEEP_INIT={4.5:{hp:50,fat:45,debt:22},5.5:{hp:55,fat:38,debt:15},6.5:{hp:60,fat:28,debt:8},8:{hp:68,fat:14,debt:0},10:{hp:62,fat:22,debt:0}};
+/* 春节公历日期表 2024–2040（等级锚点用） */
+const CNY={2024:"2024-02-10",2025:"2025-01-29",2026:"2026-02-17",2027:"2027-02-06",2028:"2028-01-26",2029:"2029-02-13",2030:"2030-02-03",2031:"2031-01-23",2032:"2032-02-11",2033:"2033-01-31",2034:"2034-02-19",2035:"2035-02-08",2036:"2036-01-28",2037:"2037-02-15",2038:"2038-02-04",2039:"2039-01-24",2040:"2040-02-12"};
+/* ---------- 联网校时（提示词文档第 0 节；浏览器跨域限制下逐个探测） ---------- */
+async function syncTime(){
+  const sources=[
+    ["taobao","https://acs.m.taobao.com/gw/mtop.common.getTimestamp/"],
+    ["suning","https://f.m.suning.com/api/ct.do"],
+    ["worldtime","https://worldtimeapi.org/api/timezone/Asia/Shanghai"]
+  ];
+  for(const [name,url] of sources){
+    try{
+      const ctl=new AbortController();setTimeout(()=>ctl.abort(),2500);
+      const r=await fetch(url,{signal:ctl.signal});
+      const j=await r.json();
+      let ms;
+      if(j&&j.data&&j.data.t)ms=+j.data.t;
+      else if(j&&j.sysTime2)ms=+j.sysTime2;
+      else if(j&&j.unixtime)ms=j.unixtime*1000;
+      if(ms){return {name,offset:ms-Date.now()}}
+    }catch(e){}
+  }
+  return {name:"local",offset:0};
+}
+function now(){return new Date(Date.now()+ (S.meta.timeOffset||0))}
+/* ---------- 年龄等级：等级=岁数（生日为唯一数据源） ---------- */
+function calcAge(birthday){
+  if(!birthday)return null;
+  const b=new Date(birthday),t=now();
+  let age=t.getFullYear()-b.getFullYear();
+  const m=t.getMonth()-b.getMonth();
+  if(m<0||(m===0&&t.getDate()<b.getDate()))age--;
+  return Math.max(0,age);
+}
+function lvProgress(){
+  const t=now();
+  if(S.meta.lvAnchor==="spring"){
+    /* 春春节点：上一个春节 → 下一个春节 */
+    const y=t.getFullYear();
+    const thisCny=new Date(CNY[y]||`${y}-02-01`);
+    const nextCny=new Date(CNY[y+1]||`${y+1}-02-01`);
+    const lastCny=t>=thisCny?thisCny:new Date(CNY[y-1]||`${y-1}-02-01`);
+    const end=t>=thisCny?nextCny:thisCny;
+    return {done:(t-lastCny)/86400000,total:(end-lastCny)/86400000};
+  }
+  /* 生日节点 */
+  const b=new Date(S.meta.birthday||`${t.getFullYear()-20}-01-01`);
+  const y=t.getFullYear();
+  let next=new Date(y,b.getMonth(),b.getDate());
+  if(next<=t)next=new Date(y+1,b.getMonth(),b.getDate());
+  let last=new Date(next.getFullYear()-1,b.getMonth(),b.getDate());
+  return {done:(t-last)/86400000,total:(next-last)/86400000};
+}
+function syncAgeLevel(){
+  const age=calcAge(S.meta.birthday);
+  if(age!==null&&age!==S.xp.lv){
+    if(S.xp.lv>0)S.states.push(`🎂 升级！LV${age}`);
+    S.xp.lv=age;
+  }
+  const p=lvProgress();
+  S.xp.progress=Math.min(1,p.done/p.total);
+}
+let obTypeTimer=null;
+function obType(){
+  const el=$("ob-typing");const txt="▍connecting to your life...";
+  let i=0;el.textContent="";
+  clearInterval(obTypeTimer);
+  obTypeTimer=setInterval(()=>{el.textContent=txt.slice(0,++i);if(i>=txt.length)clearInterval(obTypeTimer)},40);
+}
+function obRender(){
+  const c=$("ob-card");
+  [...$("ob-dots").children].forEach((d,i)=>d.classList.toggle("on",i+1===Math.min(OB.step,7)));
+  let inner="";
+  if(OB.step===1){
+    inner=`<div class="q"><b>Q1/7</b> 怎么称呼你？</div>
+      <div class="hint">这是你的存档名，仅本地保存</div>
+      <input class="ob-input" id="ob-name" placeholder="输入称呼，如：阿泽" value="${OB.name}">`;
+  }else if(OB.step===2){
+    const liveAge=OB.birthday?calcAge(OB.birthday):null;
+    inner=`<div class="q"><b>Q2/7</b> 性别与生日</div>
+      <div class="hint">年龄 = 你的初始等级 LV，填了生日自动算，不用手输</div>
+      <div class="ob-chips" style="margin-bottom:12px">${["男","女","保密"].map(g=>`<span class="chip ${OB.gender===g?"on":""}" onclick="obSet('gender','${g}')">${g}</span>`).join("")}</div>
+      <div class="hint">出生日期（必填 · 年龄与"升级交界点"都由它推导）</div>
+      <input class="ob-input" type="date" value="${OB.birthday}" onchange="obSet('birthday',this.value)" max="${new Date().toISOString().slice(0,10)}">
+      ${liveAge!==null?`<div class="hint" style="color:var(--primary);margin-top:8px">→ 自动计算：${liveAge} 岁 · 初始 LV${liveAge}</div>`
+        :`<div class="hint" style="margin-top:8px">尚未填写生日</div>`}`;
+  }else if(OB.step===3){
+    inner=`<div class="q"><b>Q3/7</b> 升级交界点：等级每年+1，按哪个日历？</div>
+      <div class="hint">选生日：与周岁严格一致（推荐）；选春节："过年长一岁"，家人同步升级有仪式感。系统已内置 2024–2040 春节表并联网校时。</div>
+      <div class="ob-chips">
+        <span class="chip ${OB.anchor==="birthday"?"on":""}" onclick="obSet('anchor','birthday')">🎂 生日（推荐）</span>
+        <span class="chip ${OB.anchor==="spring"?"on":""}" onclick="obSet('anchor','spring')">🧨 春节</span>
+      </div>`;
+  }else if(OB.step===4){
+    inner=`<div class="q"><b>Q4/7</b> 昨晚睡了几个小时？</div>
+      <div class="hint">用于计算初始 HP / 疲惫 / 睡眠债（依据 SL 系规则 [A]）</div>
+      <div class="ob-chips">${SLEEP_CHIPS.map(([l,v])=>`<span class="chip ${OB.sleep===v?"on":""}" onclick="obSet('sleep',${v})">${l}</span>`).join("")}</div>`;
+  }else if(OB.step===5){
+    inner=`<div class="q"><b>Q5/7</b> 基线自评（1–10 分）</div>
+      <div class="hint">此刻的真实感受，将按 ×10 折算为初始属性（提示词第 13 节）</div>
+      ${[["mp","精力 MP"],["emo","情绪 EMO"],["str","压力 STR"],["soc","社交 SOC"]].map(([k,n])=>`
+        <div class="ob-slider"><label>${n}</label>
+        <input type="range" min="1" max="10" value="${OB[k]}" oninput="obSet('${k}',+this.value)">
+        <span class="sv mono" id="obv-${k}">${OB[k]} / 10</span></div>`).join("")}`;
+  }else if(OB.step===6){
+    inner=`<div class="q"><b>Q6/7</b> 兴趣词云 · 你喜欢/正在做的事（可多选，不限数量）</div>
+      <div class="hint">点选后它们会成为你的快捷模板、知识领域与状态推断词表。已选 <b id="ob-cnt">${OB.interests.length}</b> 项</div>
+      <div id="ob-wc" style="max-height:240px;overflow-y:auto;margin-bottom:10px">
+      ${Object.entries(WORDCLOUD).map(([g,ws])=>`
+        <div style="font-size:11px;color:var(--stroke-hud);margin:8px 0 4px">▍${g}</div>
+        <div class="ob-chips">${ws.map(w=>`<span class="chip ${OB.interests.includes(w)?"on":""}" onclick="obToggle('${w}')">${w}</span>`).join("")}</div>`).join("")}
+      </div>`;
+  }else if(OB.step===7){
+    inner=`<div class="q"><b>Q7/8</b> 这三个月最想推进的目标（≤3 个，可留空）</div>
+      <div class="hint">目标会关联 XP 与焦点建议</div>
+      ${OB.goals.map((g,i)=>`<input class="ob-input" style="margin-bottom:8px" placeholder="目标 ${i+1}" value="${g}" oninput="obSetGoal(${i},this.value)">`).join("")}`;
+  }else{
+    inner=`<div class="q"><b>Q7/7</b> 隐私设置</div>
+      <div class="hint">PH 类记录（排泄/自慰等）反馈详细度</div>
+      <div class="ob-chips">
+        <span class="chip ${OB.phDetail==="照常量化"?"on":""}" onclick="obSet('phDetail','照常量化')">照常量化</span>
+        <span class="chip ${OB.phDetail==="克制模式"?"on":""}" onclick="obSet('phDetail','克制模式')">克制模式</span>
+      </div>
+      <div class="setrow" style="border:none;padding:12px 0 0">免确认模式 <div class="toggle ${OB.noConfirm?"on":""}" onclick="obSet('noConfirm',${!OB.noConfirm})"></div></div>`;
+  }
+  inner+=`<div class="ob-nav">
+      ${OB.step>1?`<button class="btn btn-ghost" onclick="obGo(${OB.step-1})">上一步</button>`:""}
+      ${OB.step<8?`<button class="btn btn-primary" onclick="obGo(${OB.step+1})">下一步</button>`
+                :`<button class="btn btn-primary" onclick="obFinish()">建立角色 →</button>`}
+    </div>`;
+  c.innerHTML='<i class="bl"></i><i class="br"></i>'+inner;
+  if(OB.step===1){const n=$("ob-name");n.focus();n.oninput=e=>OB.name=e.target.value;n.onkeydown=e=>{if(e.key==="Enter")obGo(2)}}
+}
+window.obSet=(k,v)=>{OB[k]=v;obRender()};
+window.obToggle=w=>{
+  /* 词云页：不重建 DOM，只更新选中态与计数，滚动位置天然保留 */
+  const i=OB.interests.indexOf(w);
+  if(i>=0)OB.interests.splice(i,1);else OB.interests.push(w);
+  const cnt=$("ob-cnt");if(cnt)cnt.textContent=OB.interests.length;
+  const wc=$("ob-wc");
+  if(wc){
+    [...wc.querySelectorAll(".chip")].forEach(ch=>{
+      const w2=ch.textContent;
+      ch.classList.toggle("on",OB.interests.includes(w2));
+    });
+    return;
+  }
+  obRender();
+};
+window.obSetGoal=(i,v)=>{OB.goals[i]=v};
+window.obGo=n=>{
+  if(OB.step===1&&!OB.name.trim()){OB.name="玩家"}
+  /* 生日必填：从 Q2 往后走必须有生日（跳过整体则用默认成年生日） */
+  if(n>2&&!OB.birthday){
+    toastQuick("请先填写出生日期 — 年龄、等级、升级节点都由它推导");
+    return;
+  }
+  OB.step=n;obRender();
+};
+$("ob-skip").onclick=()=>{
+  OB.name=OB.name||"玩家";
+  /* 跳过：默认 2001-01-01（约当前成年），全部走默认值 */
+  OB.birthday=OB.birthday||"2001-01-01";
+  OB.sleep=8;OB.mp=6;OB.emo=6;OB.str=5;OB.soc=5;
+  obFinish();
+};
+function obFinish(){
+  const si=SLEEP_INIT[OB.sleep]||SLEEP_INIT[8];
+  S.onboarded=true;
+  S.meta.name=OB.name.trim()||"玩家";
+  S.meta.gender=OB.gender;S.meta.birthday=OB.birthday||"2001-01-01";
+  S.meta.lvAnchor=OB.anchor;S.meta.phDetail=OB.phDetail;S.meta.day1=Date.now();
+  S.attrs.hp=si.hp; S.attrs.fat=si.fat; S.attrs.debt=si.debt;
+  S.attrs.mp=OB.mp*10; S.attrs.emo=OB.emo*10; S.attrs.str=OB.str*10; S.attrs.soc=OB.soc*10;
+  S.attrs.fit=40; S.attrs.wil=30;
+  /* 词云选择 → 知识领域 + 快捷模板 */
+  S.interests=OB.interests.slice(0,6);
+  S.knw={};
+  const KNW_SRC=["编程","英语","日语","数学","物理","历史","心理学","经济学","法律","医学","哲学","设计","考研","考证","公考","人工智能","数据分析","写作","PPT","Excel","演讲","项目管理","UI设计","产品经理","剪辑","书法","绘画","吉他","钢琴"];
+  S.interests.filter(i=>KNW_SRC.includes(i)).slice(0,4).forEach(k=>{S.knw[k]={v:0,d:0}});
+  S.goals=OB.goals.filter(g=>g.trim());
+  S.todayDelta={hp:0,mp:0,fat:0,debt:0,emo:0,str:0,fit:0,soc:0,wil:0};
+  S.timeline=[];S.alerts=[];S.states=[];S.noConfirm=OB.noConfirm;
+  syncAgeLevel();
+  renderQuickrow();
+  document.body.classList.remove("onboard");
+  renderAll();
+  goPage("dash");
+  $("scan").classList.remove("go"); void $("scan").offsetWidth; $("scan").classList.add("go");
+  /* 联网校时（后台异步，完成后刷新等级进度） */
+  syncTime().then(r=>{
+    S.meta.timeSrc=r.name;S.meta.timeOffset=r.offset;
+    syncAgeLevel();renderDash();save();
+    if(r.name!=="local")$("toasttitle").textContent="";
+  });
+}
+/* ---------- 快捷模板：由兴趣词云动态生成 ---------- */
+function renderQuickrow(){
+  const base=[["吃饭","🍽 吃饭"],["BB 4型","BB"],["NN 排尿1次 尿色淡黄","NN"],["睡觉","😴 睡觉"],["情绪自评7分","EMO"]];
+  const fromInt=S.interests.map(i=>{
+    const q=INTEREST_TMPL[i];if(!q)return null;
+    const r=INTEREST_RULE[i];
+    return [q,(r&&r.icon?r.icon:"⭐")+" "+i];
+  }).filter(Boolean);
+  $("quickrow").innerHTML=[...fromInt,...base].map(([q,l])=>`<span class="chip" data-q="${q}">${l}</span>`).join("");
+  document.querySelectorAll("#quickrow .chip").forEach(c=>c.onclick=()=>{$("inputbox").value=c.dataset.q;parse()});
+}
+/* ---------- 抽屉 ---------- */
+function openDrawer(){$("ovl").classList.add("show");$("drawer").classList.add("show");$("fab").classList.add("spin");$("inputbox").focus()}
+function closeDrawer(){$("ovl").classList.remove("show");$("drawer").classList.remove("show");$("fab").classList.remove("spin");$("confirmArea").innerHTML=""}
+$("fab").onclick=openDrawer; $("dx").onclick=closeDrawer; $("ovl").onclick=closeDrawer;
+/* ---------- 四通道：语音/拍照/相册/视频 ---------- */
+const IB=$("inputbox");
+let mediaAttached=[];   // 本条记录附带的媒体文件（预览缩略图 + 导出含引用）
+/* 语音：Web Speech API（Edge/Chrome 可用），不支持时降级提示 */
+let recog=null,recOn=false;
+$("m-voice").onclick=()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toastQuick("当前浏览器不支持语音识别（Web Speech API）— 请用 Edge/Chrome，或直接打字");return}
+  if(recOn){recog&&recog.stop();return}
+  recog=new SR();recog.lang="zh-CN";recog.continuous=true;recog.interimResults=true;
+  recog.onresult=e=>{
+    let fin="",tmp="";
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal)fin+=e.results[i][0].transcript;
+      else tmp+=e.results[i][0].transcript;
+    }
+    if(fin)IB.value=(IB.value?IB.value+" ":"")+fin.trim();
+    $("m-voice").querySelector("span").textContent=tmp||"语音";
+    if(IB.value.trim().length>1)parse();
+  };
+  recog.onend=()=>{recOn=false;$("m-voice").classList.remove("on");$("m-voice").querySelector("span").textContent="语音"};
+  recog.onerror=e=>{toastQuick(e.error==="not-allowed"?"麦克风权限被拒绝 — 请在浏览器地址栏允许麦克风":"识别出错："+e.error)};
+  recog.start();recOn=true;
+  $("m-voice").classList.add("on");
+  $("m-voice").querySelector("span").textContent="停止";
+};
+/* 拍照（移动端调起相机）与相册：读文件 → 缩略图预览 + 估算入账 */
+$("m-photo").onclick=()=>$("f-photo").click();
+$("m-album").onclick=()=>$("f-album").click();
+$("m-video").onclick=()=>$("f-video").click();
+$("f-photo").onchange=e=>{handleFiles(e.target.files,"photo");e.target.value=""};
+$("f-album").onchange=e=>{handleFiles(e.target.files,"album");e.target.value=""};
+$("f-video").onchange=e=>{handleFiles(e.target.files,"video");e.target.value=""};
+function handleFiles(files,src){
+  if(!files||!files.length)return;
+  [...files].slice(0,4).forEach(f=>{
+    const url=URL.createObjectURL(f);
+    const tag={type:src,name:f.name,url,size:f.size,ts:Date.now()};
+    mediaAttached.push(tag);
+    if(f.type.startsWith("image/")){
+      /* 图片：双击原型阶段给出解析骨架（完整版接 Qwen-VL 估算热量/成分） */
+      IB.value=(IB.value?IB.value+" ":"")+(src==="photo"?"[拍照] ":"[图片] ")+f.name.slice(0,20);
+      parse();
+    }else if(f.type.startsWith("video/")){
+      IB.value=(IB.value?IB.value+" ":"")+"[视频] "+f.name.slice(0,20);
+      toastQuick("视频已附上 — 完整版将抽帧提取事件清单（吃了什么/去了哪/和谁）批量入账");
+      parse();
+    }
+  });
+  renderAttach();
+}
+function renderAttach(){
+  const area=$("confirmArea");
+  let box=document.getElementById("attachbox");
+  if(!mediaAttached.length){if(box)box.remove();return}
+  if(!box){box=document.createElement("div");box.id="attachbox";box.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px";area.prepend?area.prepend(box):area.appendChild(box)}
+  box.innerHTML=mediaAttached.map((m,i)=>`<span class="chip" title="${m.type}·${m.name}">${m.type==="video"?"🎬":m.type==="photo"?"📷":"🖼"} ${(m.size/1024).toFixed(0)}KB <b style="cursor:pointer;color:var(--flag-red)" onclick="rmAttach(${i})">✕</b></span>`).join("");
+}
+window.rmAttach=i=>{mediaAttached.splice(i,1);renderAttach()};
+function toastQuick(msg){
+  $("toasttitle").textContent="提示";
+  $("toastbody").innerHTML=`<div style="font-size:12px;color:var(--text-sub)">${msg}</div>`;
+  $("toastdeltas").innerHTML="";
+  $("toast").classList.add("show");
+  clearTimeout(toastQuick._t);toastQuick._t=setTimeout(()=>$("toast").classList.remove("show"),3000);
+}
+/* commit 后清空附件 */
+const _origClear=window.clearConfirm;
+window.clearConfirm=()=>{_origClear();mediaAttached=[];renderAttach()};
+document.querySelectorAll("#quickrow .chip").forEach(c=>c.onclick=()=>{$("inputbox").value=c.dataset.q;parse()});
+$("inputbox").addEventListener("input",()=>{if($("inputbox").value.trim().length>1)parse();});
+/* ---------- 解析 → 确认卡 ---------- */
+let pending=null;
+let hitWord=null;
+function parse(){
+  const text=$("inputbox").value.trim();
+  const area=$("confirmArea");
+  hitWord=null;
+  const flag=REDFLAGS.find(f=>f.re.test(text));
+  if(flag){showRedFlag(flag);return}
+  /* 规则匹配优先级：通用规则引擎 → 兴趣词云专属规则 → 模糊提示 */
+  let rule=RULES.find(r=>r.re.test(text));
+  let irule=null;
+  if(!rule){
+    const w=Object.keys(INTEREST_RULE).find(w=>text.includes(w));
+    if(w){irule=INTEREST_RULE[w];hitWord=w}
+  }
+  if(!rule&&!irule){area.innerHTML=`<div style="font-size:12px;color:var(--text-sub);padding:12px;border:1px dashed var(--stroke);border-radius:8px">未识别到已知行为 — 完整版将交由大模型解析或追问补参。试试：跑步 / 读书 / BB 4型 / 睡觉 / 咖啡，或点上方兴趣模板</div>`;pending=null;return}
+  let p,deltas,note="",conf,icon,name,rid,vault=false,addState;
+  if(rule){
+    p=rule.parse?rule.parse(text):{};
+    deltas=rule.calc?rule.calc(p).deltas:(typeof rule.deltas==="function"?rule.deltas(p):rule.deltas);
+    note=rule.calc?rule.calc(p).note:"";
+    conf=rule.conf;icon=rule.icon;name=rule.name();rid=rule.id;vault=!!rule.vault;addState=rule.addState;
+    if(rule.knwDelta){
+      const knwKey=Object.keys(S.knw)[0];
+      if(knwKey){deltas={...deltas};deltas["KNW-"+knwKey]=rule.knwDelta}
+    }
+  }else{
+    const r=irule;
+    p={兴趣:hitWord,时长:"默认"};
+    const knwKey=r.knw?Object.keys(S.knw)[0]:null;
+    deltas=knwKey?{...r.deltas,["KNW-"+knwKey]:8}:r.deltas;
+    conf=r.conf;icon=r.icon;name=r.name;rid=r.id&&r.id.length<=6?r.id:"WD-"+hitWord;addState=r.addState;
+    if(r.knw&&!knwKey)note="⚠ 未选择含知识属性的兴趣，KNW 增量不生效";
+  }
+  pending={rule:irule?{id:rid,icon,name,addState}:rule,params:p,deltas,note,text,vault,conf,addState};
+  area.innerHTML=`
+    <div class="hud confirmcard"><i class="bl"></i><i class="br"></i>
+      <div class="raw">原始：${text}</div>
+      <div class="rule">识别为：<b>${icon} ${name}</b>（<span class="mono">${rid}</span>）${note?`<div style="font-size:12px;color:var(--text-sub);margin-top:4px">${note}</div>`:""}</div>
+      <div class="params">${Object.entries(p).map(([k,v])=>`<span class="pfield">${k}<input value="${v}"></span>`).join("")||'<span class="pfield">参数：无</span>'}</div>
+      <div class="deltapreview">${Object.keys(deltas).length?Object.entries(deltas).map(([k,v])=>`<span class="deltachip">${k} <span class="v" style="color:${v>0?"var(--positive)":"var(--negative)"}">${v>0?"+"+v:v}</span></span>`).join(""):`<span class="deltachip">中性记录</span>`} ${conf?`<span class="deltachip"><span class="conf conf-${String(conf).toLowerCase()}">[${conf}]</span></span>`:""}</div>
+      <div class="confirmbtns"><button class="btn btn-ghost" onclick="clearConfirm()">调整</button>
+      <button class="btn btn-primary" onclick="commit()">✓ 入账</button></div>
+    </div>`;
+}
+window.clearConfirm=()=>{$("confirmArea").innerHTML="";pending=null};
+/* ---------- 入账结算 ---------- */
+function commit(){
+  if(!pending)return;
+  const {rule,deltas,note,vault,conf,addState}=pending;
+  Object.entries(deltas).forEach(([k,v])=>{
+    if(k.startsWith("KNW-")){const key=k.slice(4);if(S.knw[key]){S.knw[key].v+=v;S.knw[key].d+=v}return}
+    if(!(k in S.attrs))return;
+    S.attrs[k]=Math.max(0,Math.min(100,S.attrs[k]+v));
+    S.todayDelta[k]=(S.todayDelta[k]||0)+v;
+  });
+  if(deltas.XP){
+    S.xp.today+=deltas.XP;S.xp.total+=deltas.XP;
+  }
+  if(addState&&!S.states.includes(addState))S.states.push(addState);
+  S.timeline.unshift({t:now().toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit",hour12:false}),icon:rule.icon,c:pending.text,rule:rule.id,deltas:Object.entries(deltas).map(([k,v])=>[k,(v>0?"+":"")+v,String(conf||"C")]),conf:String(conf||"C"),vault});
+  showToast(rule,pending);
+  renderAll(); clearConfirm(); $("inputbox").value="";
+  closeDrawer();
+  $("scan").classList.remove("go"); void $("scan").offsetWidth; $("scan").classList.add("go");
+  checkAlerts();
+}
+function checkAlerts(){
+  const a=[];
+  if(S.attrs.debt>=40)a.push({id:"AL-01",text:`睡眠债 ${S.attrs.debt} — 建议今晚 23:00 前入睡 [A]`});
+  if(S.attrs.fat>=85)a.push({id:"AL-02",text:`疲惫 ${S.attrs.fat} 超阈值 — 建议强制休息 [B]`});
+  if(S.attrs.str>=80)a.push({id:"AL-05",text:`压力 ${S.attrs.str} — 安排减压活动或倾诉 [B]`});
+  S.alerts=a;
+}
+function showToast(rule,p){
+  $("toasttitle").textContent=`已记录：${rule.icon} ${rule.name(p.params)}（${rule.id}）${p.vault?" · 🔒 私密":""}`;
+  $("toastbody").innerHTML=p.note?`<div style="font-size:12px;color:var(--text-sub)">${p.note}</div>`:"";
+  $("toastdeltas").innerHTML=Object.entries(p.deltas).map(([k,v])=>`<span class="deltachip">${k} <span class="v" style="color:${v>0?"var(--positive)":"var(--negative)"}">${v>0?"+"+v:v}</span></span>`).join("");
+  $("toast").classList.add("show");
+  clearTimeout(showToast._t); showToast._t=setTimeout(()=>$("toast").classList.remove("show"),3500);
+}
+/* ---------- 红旗 ---------- */
+function showRedFlag(flag){
+  $("rfwhy").textContent=`检测到：${flag.why}`;
+  $("rflist").innerHTML=`${flag.how}<br>系统已跳过确认流程 · 事件标记为 health_flag<br><span style="color:var(--text-sub)">⚠ 本流程为分诊参考，不构成诊断</span>`;
+  $("redflag").classList.add("show"); closeDrawer();
+}
+$("rfknow").onclick=()=>$("redflag").classList.remove("show");
+$("rfcall").onclick=()=>alert("拨号 120（原型演示）");
+/* ---------- 设置 / 重置 / 导出 ---------- */
+$("tg-noconfirm").onclick=function(){this.classList.toggle("on");S.noConfirm=this.classList.contains("on");save()};
+$("btn-reset").onclick=()=>{
+  if(confirm("确定重置存档？全部记录与数值将被清除，回到建档向导。")){
+    localStorage.removeItem(SAVE_KEY);
+    location.reload();
+  }
+};
+$("btn-export").onclick=()=>{
+  const blob=new Blob([JSON.stringify({schema:"v1.2",exported:new Date().toISOString(),state:S},null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="earth-online-save.json";a.click();
+  toastQuick("存档已导出 — 换浏览器/换电脑后用「导入 JSON」恢复，记录不丢");
+};
+$("btn-import").onclick=()=>$("f-import").click();
+$("f-import").onchange=e=>{if(e.target.files[0])importSave(e.target.files[0]);e.target.value=""};
+/* ---------- 启动：有存档 → 直接进面板；无存档 → 建档向导 ---------- */
+(function boot(){
+  const has=load();
+  if(has&&S.onboarded){
+    document.body.classList.remove("onboard");
+    syncAgeLevel(); renderQuickrow(); renderAll();
+    const h=location.hash?location.hash.slice(1):"dash";
+    goPage($("pg-"+h)&&h!=="onboard"?h:"dash");
+    /* 联网校时：后台异步，完成后刷新等级进度与页眉 */
+    syncTime().then(r=>{
+      S.meta.timeSrc=r.name;S.meta.timeOffset=r.offset;
+      /* 岁月经验：每日 +1（自动，由可信时间结算；原型以存档天数近似演示） */
+      syncAgeLevel(); renderAll();
+    });
+  }else{
+    S=emptyState();
+    document.body.classList.add("onboard");
+    obType(); obRender();
+  }
+})();
+</script>
+</body>
+</html>

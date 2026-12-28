@@ -334,17 +334,52 @@ h2.pgtitle{font-size:22px;font-weight:600;margin-bottom:4px}
   <!-- ================= P2 时间线 ================= -->
   <div class="page" id="pg-tl">
     <div class="header"><h2 class="pgtitle">时间线</h2><div class="chip on mono" id="tldate">今日</div></div>
-    <div class="section"><div class="stitle">▍症状自查（健康分诊 · 不构成诊断）</div>
+    <div class="section"><div class="stitle">▍症状自查 · 健康分诊（不构成诊断）</div>
+      <div style="font-size:11px;color:var(--stroke-hud);margin:4px 0">▍呼吸道 & 全身</div>
       <div class="chips" id="triageEntry">
+        <span class="chip" onclick="startTriage('感冒')">🤧 感冒</span>
+        <span class="chip" onclick="startTriage('发热')">🌡 发热</span>
+        <span class="chip" onclick="startTriage('咳嗽')">😷 咳嗽</span>
+        <span class="chip" onclick="startTriage('失眠')">🌙 失眠</span>
+        <span class="chip" onclick="startTriage('焦虑发作')">💭 焦虑</span>
+      </div>
+      <div style="font-size:11px;color:var(--stroke-hud);margin:8px 0 4px">▍消化 & 骨骼</div>
+      <div class="chips">
+        <span class="chip" onclick="startTriage('腹泻')">🚽 腹泻</span>
+        <span class="chip" onclick="startTriage('胃痛')">😣 胃痛</span>
+        <span class="chip" onclick="startTriage('便秘')">💩 便秘</span>
+        <span class="chip" onclick="startTriage('痔疮')">🩹 痔疮</span>
+        <span class="chip" onclick="startTriage('腰痛')">🦴 腰痛</span>
+        <span class="chip" onclick="startTriage('关节痛')">🦵 关节痛</span>
+        <span class="chip" onclick="startTriage('扭伤')">🦶 扭伤</span>
+        <span class="chip" onclick="startTriage('切割伤')">🩹 切割伤</span>
+        <span class="chip" onclick="startTriage('烫伤')">♨️ 烫伤</span>
+      </div>
+      <div style="font-size:11px;color:var(--stroke-hud);margin:8px 0 4px">▍五官 & 皮肤</div>
+      <div class="chips">
         <span class="chip" onclick="startTriage('嗓子疼')">🗣 嗓子疼</span>
         <span class="chip" onclick="startTriage('头痛')">🤕 头痛</span>
-        <span class="chip" onclick="startTriage('腹泻')">🚽 腹泻</span>
-        <span class="chip" onclick="startTriage('切割伤')">🩹 切割伤</span>
-        <span class="chip" onclick="startTriage('扭伤')">🦵 扭伤</span>
         <span class="chip" onclick="startTriage('牙痛')">🦷 牙痛</span>
-        <span class="chip" onclick="startTriage('皮疹')">🌿 皮疹</span>
+        <span class="chip" onclick="startTriage('口腔溃疡')">😶 口腔溃疡</span>
         <span class="chip" onclick="startTriage('眼痛红')">👁 眼睛不适</span>
-        <span class="chip warn" onclick="customTriage()">✍ 描述其他症状</span>
+        <span class="chip" onclick="startTriage('鼻出血')">👃 鼻出血</span>
+        <span class="chip" onclick="startTriage('皮疹')">🌿 皮疹</span>
+        <span class="chip" onclick="startTriage('过敏')">⚠️ 过敏</span>
+      </div>
+      <div style="font-size:11px;color:var(--stroke-hud);margin:8px 0 4px">▍女性常见</div>
+      <div class="chips">
+        <span class="chip" onclick="startTriage('痛经')">🌸 痛经</span>
+        <span class="chip" onclick="startTriage('月经异常')">🩸 月经异常</span>
+        <span class="chip" onclick="startTriage('阴道异常')">🦠 分泌物异常</span>
+        <span class="chip" onclick="startTriage('乳腺异常')">🎗 乳腺异常</span>
+        <span class="chip" onclick="startTriage('妊娠相关')">🤰 妊娠相关</span>
+      </div>
+      <div style="font-size:11px;color:var(--stroke-hud);margin:8px 0 4px">▍男性常见</div>
+      <div class="chips">
+        <span class="chip" onclick="startTriage('泌尿男性')">🚹 泌尿症状</span>
+      </div>
+      <div class="chips" style="margin-top:8px">
+        <span class="chip warn" onclick="customTriage()">✍ 描述其他症状（通用分诊）</span>
       </div>
     </div>
     <div id="triageChat"></div>
@@ -700,6 +735,188 @@ const TRIAGE_SCRIPTS = {
       if(a[0]==="畏光剧痛"||a[2]==="有")return {level:"P2",direction:"角膜损伤/感染风险 [B]",plan:"24h内眼科。隐形眼镜立即停戴。勿揉眼"};
       if(a[0]==="模糊/下降")return {level:"P2",direction:"需眼科检查排除角膜/内眼问题",plan:"24h内就医"};
       return {level:"P4",direction:"结膜炎可能 [B]",plan:"居家：人工泪液、冷敷、勤洗手勿揉眼。传染性强，毛巾分开。48h无好转→P3"};
+    }},
+  /* ---- 常见病扩充 v1.5 ---- */
+  "感冒":{qs:[
+      {q:"主要症状组合？",opts:["鼻塞流涕打喷嚏","咽痛+咳嗽","发热+全身酸痛","咳嗽为主，超3周"]},
+      {q:"发热情况？",opts:["不发热","<38.5","38.5以上","高热不退超3天"]},
+      {q:"呼吸困难/胸痛？",opts:["没有","胸闷气短","咳血"]}
+    ],eval:(a)=>{
+      if(a[2]==="咳血"||a[2]==="胸闷气短")return {level:"P2",direction:"需排除肺炎/支气管问题 [B]",plan:"24h内就医。咳嗽超3周且咳血者需排查结核，尽快呼吸科"};
+      if(a[1]==="高热不退超3天")return {level:"P2",direction:"需排除流感/细菌感染 [B]",plan:"24h内就医，可先测流感抗原"};
+      if(a[0]==="咳嗽为主，超3周")return {level:"P3",direction:"慢性咳嗽需排查（咳嗽变异性哮喘/反流/鼻后滴漏）[B]",plan:"2–3天内呼吸科门诊"};
+      return {level:"P4",direction:"普通感冒/急性上呼吸道感染（病毒性）[A处置]",plan:"居家：多饮水、休息；发热≥38.5或明显不适服对乙酰氨基酚/布洛芬（按说明书剂量，两种退烧药勿同服）；症状治疗为主，抗生素对病毒无效。观察：呼吸急促/高热持续/精神萎靡→P2"};
+    }},
+  "发热":{qs:[
+      {q:"体温多少？",opts:["37.3–38","38–38.5","38.5–39.5","39.5以上"]},
+      {q:"伴随警示症状？",opts:["无","皮疹不褪色/颈强直/意识模糊","尿痛腰痛","腹泻呕吐"]},
+      {q:"持续了？",opts:["1天内","2–3天","超过3天"]}
+    ],eval:(a)=>{
+      if(a[1]==="皮疹不褪色/颈强直/意识模糊")return {level:"P1",direction:"脑膜炎/脓毒症征象 [A指征]",plan:"立即急诊！"};
+      if(a[0]==="39.5以上"||(a[2]==="超过3天"))return {level:"P2",direction:"高热待查 [B]",plan:"24h内就医。物理降温+对乙酰氨基酚，记录体温曲线供医生参考"};
+      if(a[1]==="尿痛腰痛")return {level:"P2",direction:"尿路感染/肾盂肾炎可能 [B]",plan:"24h内就医，多饮水勿憋尿"};
+      return {level:"P4",direction:"急性发热（多为病毒性）[A处置]",plan:"居家：补水（电解质水佳）、休息、体温>38.5或不适时退热药。观察：发热>3天/精神差/新症状→P2"};
+    }},
+  "咳嗽":{qs:[
+      {q:"咳嗽类型？",opts:["干咳","有痰","夜间加重","咳血"]},
+      {q:"持续多久？",opts:["<1周","1–3周","超过3周","超过2个月"]},
+      {q:"伴随？",opts:["无","喘息/呼吸困难","胸痛","反酸烧心"]}
+    ],eval:(a)=>{
+      if(a[0]==="咳血")return {level:"P2",direction:"咯血需排查（感染/结核/肿瘤）[A指征]",plan:"24h内就医，留取痰样"};
+      if(a[3]==="反酸烧心")return {level:"P3",direction:"胃食管反流性咳嗽可能 [B]",plan:"门诊。睡前3h不进食，抬高床头，减少咖啡/油腻"};
+      if(a[1]==="超过2个月"||a[1]==="超过3周")return {level:"P3",direction:"慢性咳嗽四病因排查（哮喘/反流/鼻后滴漏/药物）[B]",plan:"2–3天内呼吸科。记录咳嗽日记"};
+      return {level:"P4",direction:"急性咳嗽（感冒后/急性支气管炎）[A处置]",plan:"居家：多饮水、蜂蜜（1岁以上）缓解夜间咳嗽、避免烟尘刺激。有痰者勿盲目镇咳。观察：喘息/发热/超3周→升级"};
+    }},
+  "痛经":{qs:[
+      {q:"疼痛程度（1–10）？",opts:["1–3 可忍","4–6 影响学习工作","7–10 无法正常活动"]},
+      {q:"模式？",opts:["经期第1–2天为主","整个经期","非经期也痛","近期突然变重"]},
+      {q:"伴随？",opts:["无","恶心呕吐腹泻","经量突然增多/大血块","发热/异常分泌物"]}
+    ],eval:(a)=>{
+      if(a[2]==="发热/异常分泌物")return {level:"P2",direction:"盆腔感染可能 [B]",plan:"24h内妇科，勿自行冲洗阴道"};
+      if(a[0]==="7–10 无法正常活动"||a[1]==="近期突然变重")return {level:"P3",direction:"需排查子宫内膜异位症/子宫腺肌病 [B]",plan:"2–3天内妇科。布洛芬（经前1–2天开始服效果更好）、热敷下腹。痛经不是必须忍，进行性加重务必就医"};
+      if(a[1]==="非经期也痛")return {level:"P3",direction:"慢性盆腔痛需妇科评估 [B]",plan:"门诊检查"};
+      return {level:"P4",direction:"原发性痛经 [A处置]",plan:"居家：布洛芬/萘普生（前列腺素抑制剂，对原发性痛经证据最足[A]）、下腹热敷、规律运动可减轻。若每次都严重影响生活，就医讨论短效避孕药等方案（需医生评估）"};
+    }},
+  "月经异常":{qs:[
+      {q:"异常类型？",opts:["推迟超过2周（有性生活？）","周期短于21天","经量突然大增/大血块","非经期出血"]},
+      {q:"近期状况？",opts:["无特殊","压力大/熬夜/减重","新药物（含紧急避孕药）","妊娠可能"]}
+    ],eval:(a)=>{
+      if(a[0]==="非经期出血")return {level:"P3",direction:"异常子宫出血需妇科评估 [B]",plan:"2–3天内妇科，记录出血时间线"};
+      if(a[2]==="妊娠可能"||a[0]==="推迟超过2周（有性生活？）"&&a[1]==="妊娠可能")return {level:"P3",direction:"先验孕 [A]",plan:"药房购早早孕试纸自查，阳性→产科/妇科门诊建档"};
+      if(a[0]==="经量突然大增/大血块")return {level:"P3",direction:"月经量过多需排查（贫血风险）[B]",plan:"2–3天内妇科。观察头晕乏力等贫血征，明显→P2"};
+      return {level:"P4",direction:"月经紊乱（多与压力/作息相关）[B方向]",plan:"居家观察1–2个周期：规律作息、均衡饮食、适度运动。连续3个周期异常→妇科门诊（排查多囊卵巢等）"};
+    }},
+  "失眠":{qs:[
+      {q:"失眠模式？",opts:["入睡困难","易醒/早醒","整夜睡眠感差","作息紊乱（昼夜颠倒）"]},
+      {q:"持续？",opts:["偶尔","每周3次以上超1个月","长期数月"]},
+      {q:"白天状态？",opts:["基本正常","明显困倦影响工作学习","情绪低落/焦虑明显"]}
+    ],eval:(a)=>{
+      if(a[2]==="情绪低落/焦虑明显")return {level:"P3",direction:"失眠伴情绪问题需筛查（PHQ-9/GAD-7）[B]",plan:"2–3天内精神科/心理门诊。本系统系统页可记录情绪，连续两周低落建议就医"};
+      if(a[1]==="每周3次以上超1个月")return {level:"P3",direction:"慢性失眠障碍标准已达 [A诊断标准]",plan:"就诊（首选认知行为治疗 CBT-I，证据等级高于安眠药[A]）。勿自行长期服用安眠药"};
+      if(a[0]==="作息紊乱（昼夜颠倒）")return {level:"P4",direction:"昼夜节律紊乱 [B]",plan:"居家：固定起床时间（比固定入睡更有效）、晨间光照20min、睡前1h无屏、咖啡因午后就停。本系统睡眠债/光照状态可辅助追踪"};
+      return {level:"P4",direction:"急性失眠 [B]",plan:"居家（睡眠卫生七条）：固定起床时间/卧室只睡觉/睡前1h离屏/午后无咖啡因/睡前不饮酒（酒精破坏睡眠结构[A]）/白天小睡<30min/床20分钟睡不着就起来。观察：持续1个月→P3"};
+    }},
+  "便秘":{qs:[
+      {q:"多久没正常排便？",opts:["2–3天","4–7天","超过1周"]},
+      {q:"Bristol 分型？",opts:["1–2 型（干硬颗粒）","6–7 型（另有腹泻）","伴随出血"]},
+      {q:"伴随？",opts:["无","明显腹痛呕吐","近期排便习惯持续改变"]}
+    ],eval:(a)=>{
+      if(a[1]==="伴随出血"||a[0]==="超过1周"&&a[2]==="明显腹痛呕吐")return {level:"P2",direction:"便血/肠梗阻风险 [A指征]",plan:"24h内就医"};
+      if(a[2]==="近期排便习惯持续改变")return {level:"P3",direction:"排便习惯改变需肠镜评估 [A建议]",plan:"2–3天内消化科。40岁以上无预警肠镜检查更必要"};
+      return {level:"P4",direction:"功能性便秘 [A处置]",plan:"居家：膳食纤维25–30g/日（全谷物/蔬果）[A]、饮水1.5–2L、每日固定时间如厕（晨起或餐后胃结肠反射期）、运动。可短期用乳果糖/聚乙二醇（OTC，按说明）。超过1周或依赖泻药→P3"};
+    }},
+  "胃痛":{qs:[
+      {q:"疼痛位置与性质？",opts:["上腹烧灼/隐痛","右上腹绞痛阵发","脐周剧痛","全腹硬痛拒按"]},
+      {q:"与进食关系？",opts:["饥饿时痛，进食缓解","餐后痛","无关","无法进食/呕吐"]},
+      {q:"警示症状？",opts:["无","黑便/呕血","发热+右下腹压痛","胸痛放射"]}
+    ],eval:(a)=>{
+      if(a[2]==="黑便/呕血")return {level:"P2",direction:"消化道出血 [A指征]",plan:"24h内就医，禁食，留样本拍照"};
+      if(a[2]==="胸痛放射")return {level:"P1",direction:"排除心脏事件",plan:"立即拨打120！"};
+      if(a[0]==="全腹硬痛拒按")return {level:"P1",direction:"急腹症（穿孔/腹膜炎）征象 [A指征]",plan:"立即急诊！禁食禁水"};
+      if(a[0]==="右上腹绞痛阵发")return {level:"P3",direction:"胆绞痛/胆囊炎可能 [B]",plan:"2天内消化科，低脂饮食，剧痛不缓解→急诊"};
+      if(a[2]==="发热+右下腹压痛")return {level:"P2",direction:"阑尾炎可能 [A指征]",plan:"立即就医，勿自行服止痛药掩盖"};
+      if(a[1]==="饥饿时痛，进食缓解")return {level:"P3",direction:"十二指肠溃疡可能 [B]",plan:"门诊（建议查幽门螺杆菌）。规律进食，停NSAIDs类止痛药"};
+      return {level:"P4",direction:"功能性消化不良/胃炎可能 [B]",plan:"居家：少食多餐、忌酒和刺激性食物、必要时OTC抗酸剂。1周无好转或复发→P3查幽门螺杆菌"};
+    }},
+  "腰痛":{qs:[
+      {q:"诱因？",opts:["久坐/姿势","搬重物/扭伤","无明显诱因","外伤"]},
+      {q:"警示信号？",opts:["无","腿麻无力/放射痛","大小便失控","发热+尿痛"]},
+      {q:"夜间痛醒？",opts:["不会","会，且与姿势无关"]}
+    ],eval:(a)=>{
+      if(a[1]==="大小便失控")return {level:"P1",direction:"马尾综合征征象 [A指征]",plan:"立即急诊！"};
+      if(a[1]==="发热+尿痛")return {level:"P2",direction:"肾盂肾炎/肾结石可能 [B]",plan:"24h内就医+尿检"};
+      if(a[1]==="腿麻无力/放射痛"||a[2]==="会，且与姿势无关")return {level:"P3",direction:"神经根受压（椎间盘突出）/需排查 systemic 原因 [B]",plan:"2–3天内骨科/康复科。避免绝对卧床，可正常活动"};
+      return {level:"P4",direction:"非特异性腰痛（肌肉筋膜）[A处置·证据强]",plan:"居家：保持活动（卧床反而恢复慢[A]）、热敷、必要时NSAIDs。核心肌群锻炼是长期方案。2周无好转→P3"};
+    }},
+  "关节痛":{qs:[
+      {q:"哪个关节？",opts:["单膝/单踝","多关节对称","大脚趾剧痛红肿","外伤后"]},
+      {q:"红肿热？",opts:["不红不肿","红肿发热"]}
+    ],eval:(a)=>{
+      if(a[0]==="大脚趾剧痛红肿")return {level:"P3",direction:"痛风性关节炎可能 [B]",plan:"2天内风湿科/内科。急性期冰敷、忌酒和内脏海鲜浓汤"};
+      if(a[0]==="多关节对称"&&a[1]==="红肿发热")return {level:"P3",direction:"需排查类风湿关节炎 [B]",plan:"2周内风湿科（早期诊断重要）"};
+      return {level:"P4",direction:"劳损性关节痛 [B]",plan:"居家：休息、冰敷急性期/热敷慢性期、避免登山爬楼。2周无好转或加重→P3"};
+    }},
+  "口腔溃疡":{qs:[
+      {q:"溃疡情况？",opts:["1–2个小溃疡","多发/大片","超过2周不愈合","伴高热/全身症状"]},
+      {q:"复发频率？",opts:["偶尔","每月必发"]}
+    ],eval:(a)=>{
+      if(a[0]==="超过2周不愈合")return {level:"P3",direction:"超2周不愈溃疡需口腔科排除 [A建议]",plan:"2周内口腔科就诊（口腔黏膜病变需专科看）"};
+      if(a[0]==="伴高热/全身症状")return {level:"P2",direction:"疱疹性口炎/全身性疾病可能 [B]",plan:"24h内就医"};
+      return {level:"P4",direction:"复发性口腔溃疡 [B]",plan:"居家：温和漱口（盐水/漱口水）、避免辛辣酸硬、局部用溃疡贴/凝胶（OTC）。补维B/C蔬果。常复发者查血排除贫血/维生素缺乏"};
+    }},
+  "痔疮":{qs:[
+      {q:"表现？",opts:["便后滴血，鲜红","肿物脱出可回纳","剧痛+硬结（血栓性可能）","持续出血"]},
+      {q:"近期排便？",opts:["正常","便秘/久蹲"]}
+    ],eval:(a)=>{
+      if(a[0]==="持续出血")return {level:"P3",direction:"持续便血需排除肠道其他病因 [A建议]",plan:"2周内消化科（勿都归因痔疮，需一次肠镜确认）"};
+      if(a[0]==="剧痛+硬结（血栓性可能）")return {level:"P3",direction:"血栓性外痔可能 [B]",plan:"2–3天内肛肠科。温水坐浴×每日2次"};
+      return {level:"P4",direction:"痔疮（I–II度）[A处置]",plan:"居家：温水坐浴10min×每日2次、纤维+饮水防便秘、避免久蹲久坐（本系统久坐状态会帮你计时）、便后清洁。肛肠科指征：反复脱出/出血量大"};
+    }},
+  "过敏":{qs:[
+      {q:"症状范围？",opts:["局部皮疹痒","全身风团","唇舌肿胀/呼吸困难/声音嘶哑","打喷嚏流涕"]},
+      {q:"已知诱因？",opts:["不明","食物/药物","蚊虫叮咬"]}
+    ],eval:(a)=>{
+      if(a[0]==="唇舌肿胀/呼吸困难/声音嘶哑")return {level:"P1",direction:"过敏性休克/血管性水肿征象 [A指征]",plan:"立即拨打120！已知严重过敏者立即用肾上腺素笔（如有）"};
+      if(a[0]==="全身风团")return {level:"P2",direction:"急性荨麻疹（需观察有无向喉头发展）[B]",plan:"口服抗组胺药（氯雷他定/西替利嗪），24h内不退或加重→急诊"};
+      return {level:"P4",direction:"局部过敏反应 [B]",plan:"居家：远离可疑诱因、冷敷止痒、口服抗组胺药、勿抓挠。记录可疑食物/物品。反复发作建议过敏原检测"};
+    }},
+  "烫伤":{qs:[
+      {q:"烫伤面积？",opts:["小于手掌","手掌到单侧手臂","更大/面部/关节部位"]},
+      {q:"深度表现？",opts:["红肿无水疱","水疱","发白/焦黑无痛感"]}
+    ],eval:(a)=>{
+      if(a[0]==="更大/面部/关节部位"||a[1]==="发白/焦黑无痛感")return {level:"P2",direction:"大面积/深度烧伤 [A处置]",plan:"24h内就医。勿撕扯衣物，清洁湿布覆盖"};
+      return {level:"P4",direction:"轻度烫伤 [A处置]",plan:"居家五步：冷水冲15–20min（不是冰！）→轻柔除饰→水疱勿挑破→清洁敷料覆盖→可涂烫伤膏。勿用牙膏/酱油！观察：水疱破溃感染/红肿扩散→P3"};
+    }},
+  "鼻出血":{qs:[
+      {q:"止血情况？",opts:["按压10分钟能止","反复不止","频繁发作（每周多次）"]},
+      {q:"伴随？",opts:["无","在服抗凝药/有血液病史","一侧鼻塞/出血+头痛"]}
+    ],eval:(a)=>{
+      if(a[0]==="反复不止"||a[1]==="在服抗凝药/有血液病史")return {level:"P2",direction:"顽固性鼻出血/凝血问题 [B]",plan:"24h内耳鼻喉科。继续按压（捏鼻翼非鼻梁）+头前倾（勿仰头，血会咽下）"};
+      if(a[1]==="一侧鼻塞/出血+头痛")return {level:"P3",direction:"需排除鼻腔器质性病变 [B]",plan:"2周内耳鼻喉科"};
+      return {level:"P4",direction:"干燥性鼻出血 [B]",plan:"居家：按压止血后，生理盐水喷鼻保湿、室内加湿、勿抠鼻。频繁发作→P3查鼻腔"};
+    }},
+  "焦虑发作":{qs:[
+      {q:"当前状态？",opts:["心慌出汗，像要崩溃","反复担忧但能应付","过去2周大部分时间紧张"]},
+      {q:"首次这样吗？",opts:["首次，需排除躯体问题","既往确诊过","反复发作"]}
+    ],eval:(a)=>{
+      if(a[0]==="心慌出汗，像要崩溃"&&a[1]==="首次，需排除躯体问题")return {level:"P2",direction:"惊恐发作，但首次需排除心脏/甲状腺问题 [B]",plan:"建议24h内就医排除躯体病因；当下：慢呼吸（4秒吸7秒屏4秒呼）×5分钟，告诉自己会过去"};
+      if(a[2]==="过去2周大部分时间紧张")return {level:"P3",direction:"焦虑障碍筛查指征（GAD-7）[A工具]",plan:"2周内精神科/心理门诊。规律运动对轻中度焦虑证据[B]"};
+      return {level:"P4",direction:"应激性焦虑 [B]",plan:"居家：呼吸训练、规律运动、减少咖啡因酒精。可用系统 EMO 每日自评追踪趋势。持续2周+影响生活→P3"};
+    }},
+  /* ---- 男性常见 ---- */
+  "泌尿男性":{qs:[
+      {q:"具体症状？",opts:["尿频尿急尿痛","尿道分泌物","阴囊坠痛肿胀","血精/勃起问题"]},
+      {q:"发热/腰痛？",opts:["无","发热+腰痛"]},
+      {q:"年龄相关？",opts:["<50","≥50 且排尿细弱滴沥"]}
+    ],eval:(a)=>{
+      if(a[1]==="发热+腰痛")return {level:"P2",direction:"前列腺炎/肾盂肾炎可能 [B]",plan:"24h内就医+尿检培养，多饮水勿憋尿"};
+      if(a[2]==="≥50 且排尿细弱滴沥")return {level:"P3",direction:"前列腺增生评估 [B]",plan:"2周内泌尿外科，IPSS评分+PSA讨论"};
+      if(a[0]==="尿道分泌物")return {level:"P2",direction:"尿道炎（含性传播可能）[A指征]",plan:"24h内就医+检测，性伴侣同查同治，治疗期禁性生活"};
+      if(a[0]==="阴囊坠痛肿胀")return {level:"P2",direction:"睾丸扭转（<6h黄金期）/附睾炎需鉴别 [A指征]",plan:"立即就医！睾丸扭转是泌尿外科急症，拖延可致睾丸坏死"};
+      return {level:"P4",direction:"轻症观察",plan:"多饮水、勿憋尿、观察48h无好转→P3"};
+    }},
+  /* ---- 女性常见 ---- */
+  "阴道异常":{qs:[
+      {q:"表现？",opts:["分泌物异常（色/味改变）","外阴瘙痒","性交痛/出血","异味（鱼腥味）"]},
+      {q:"发热/盆腔痛？",opts:["无","有"]}
+    ],eval:(a)=>{
+      if(a[1]==="有")return {level:"P2",direction:"盆腔炎可能 [A指征]",plan:"24h内妇科（延误可致不孕），性伴侣同治"};
+      return {level:"P3",direction:"阴道炎类型需化验鉴别（细菌性/念珠菌/滴虫）[B]",plan:"2–3天内妇科做白带常规。勿自行冲洗阴道（破坏菌群[A]）、勿乱用洗液。治疗期避免性生活"};
+    }},
+  "乳腺异常":{qs:[
+      {q:"发现什么？",opts:["肿块","乳头溢液（血性/清亮）","皮肤凹陷/橘皮样变","经期前胀痛无肿块"]},
+      {q:"肿块特点？",opts:["软、随月经变化","硬、固定、无痛"]}
+    ],eval:(a)=>{
+      if(a[0]==="皮肤凹陷/橘皮样变"||a[1]==="硬、固定、无痛")return {level:"P2",direction:"乳腺癌警示征象 [A指征]",plan:"尽快（24–48h内）乳腺外科，乳腺超声+钼靶"};
+      if(a[0]==="乳头溢液（血性/清亮）")return {level:"P3",direction:"乳头溢液需排查 [A建议]",plan:"1周内乳腺外科"};
+      return {level:"P4",direction:"经前综合征相关胀痛可能 [B]",plan:"居家观察与月经周期关系、合适内衣、限咖啡因。建议每月月经结束后自检+40岁以下定期超声。建立乳腺自检习惯（本系统可设周期提醒）"};
+    }},
+  "妊娠相关":{qs:[
+      {q:"情况？",opts:["验孕阳性，首次确认","孕早期出血/剧痛","孕中晚期任何出血/腹痛/胎动异常","备孕咨询"]}
+    ],eval:(a)=>{
+      if(a[0]==="孕早期出血/剧痛"||a[0]==="孕中晚期任何出血/腹痛/胎动异常")return {level:"P1",direction:"产科急症（宫外孕/胎盘问题等）[A指征]",plan:"立即产科急诊！"};
+      if(a[0]==="验孕阳性，首次确认")return {level:"P3",direction:"确认宫内妊娠与建册 [A]",plan:"1–2周内产科建档，开始叶酸（如未服）"};
+      return {level:"P4",direction:"备孕指导 [A]",plan:"叶酸0.4mg/日（孕前3月开始）、戒烟酒、咖啡因<200mg/日、慢性病先咨询医生"};
     }},
 };
 let T={active:false,script:null,step:0,answers:[],complaint:""};
